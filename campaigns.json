@@ -1,0 +1,41 @@
+[
+  {
+    "id": "topuni-svact",
+    "status": "active",
+    "name": "Tuyển sinh Đại học TopUni S-VACT 2026",
+    "date_end": "2026-10-31",
+    "commission_rate": "15",
+    "target_audience": "Học sinh THPT",
+    "description": "Chiến dịch tuyển sinh đại học hàng đầu với mức hoa hồng cực kỳ hấp dẫn dành cho các đối tác affiliate.",
+    "kpis": {
+      "leads": 350,
+      "revenue": 150000000
+    }
+  },
+  {
+    "id": "easyspeak-adults",
+    "status": "active",
+    "name": "Khóa giao tiếp Tiếng Anh Easy SPEAK",
+    "date_end": "2026-08-15",
+    "commission_rate": "10",
+    "target_audience": "Người đi làm",
+    "description": "Khóa học tiếng Anh giao tiếp chuyên sâu giúp người đi làm tự tin giao tiếp chỉ sau 3 tháng.",
+    "kpis": {
+      "leads": 210,
+      "revenue": 75000000
+    }
+  },
+  {
+    "id": "funix-workshop",
+    "status": "active",
+    "name": "FUNiX IT Workshop & Bootcamp",
+    "date_end": "2026-09-20",
+    "commission_rate": "12",
+    "target_audience": "Toàn quốc",
+    "description": "Trở thành lập trình viên chuyên nghiệp với chương trình đào tạo trực tuyến FUNiX IT Bootcamp.",
+    "kpis": {
+      "leads": 125,
+      "revenue": 45000000
+    }
+  }
+]

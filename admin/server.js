@@ -121,6 +121,7 @@ createCRUDRoutes(apiRouter, 'campaigns', 'campaigns.json');
 createCRUDRoutes(apiRouter, 'leads', 'leads.json');
 createCRUDRoutes(apiRouter, 'affiliates', 'affiliates.json');
 createCRUDRoutes(apiRouter, 'contents', 'contents.json');
+createCRUDRoutes(apiRouter, 'registrations', 'registrations.json');
 createCRUDRoutes(apiRouter, 'admins', 'admins.json');
 
 // Special: PATCH /api/leads/:id/status  — update lead status

@@ -216,7 +216,7 @@ async function loadCampaignsList() {
   if (!list) return;
 
   try {
-    const res = await fetch('http://localhost:3000/api/campaigns');
+    const res = await fetch('./campaigns.json');
     if (!res.ok) throw new Error('API error');
     const campaigns = await res.json();
     const active = campaigns.filter(c => c.status === 'active');
@@ -378,7 +378,7 @@ async function loadCampaignsList() {
   clist.innerHTML = '<div style="text-align:center; padding:50px; color:var(--txt3);"><i class="fas fa-spinner fa-spin" style="font-size:24px; margin-bottom:12px;"></i><div>Đang tải danh sách chiến dịch...</div></div>';
 
   try {
-    const res = await fetch('http://localhost:3000/api/campaigns');
+    const res = await fetch('./campaigns.json');
     const campaigns = await res.json();
     const active = campaigns.filter(c => c.status === 'active');
     

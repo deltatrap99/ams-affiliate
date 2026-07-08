@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-affiliate-v1';
+const CACHE_NAME = 'ams-affiliate-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   '/leaderboard.html',
   '/resources.html',
   '/login.html',
+  '/platform.html',
   '/style.css',
   '/detail.css',
   '/mobile.css',
@@ -16,9 +17,9 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      // Don't fail if some assets are missing
       return Promise.all(
         ASSETS_TO_CACHE.map(url => {
           return cache.add(url).catch(err => console.warn('SW failed to cache:', url));
@@ -26,7 +27,6 @@ self.addEventListener('install', (event) => {
       );
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -46,31 +46,24 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  
-  // Network first for API requests
-  if (event.request.url.includes('/api/')) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
-    return;
-  }
-  
-  // Cache first for static assets
+
+  // NETWORK FIRST for everything — always try server first, fallback to cache
   event.respondWith(
-    caches.match(event.request).then((response) => {
-      return response || fetch(event.request).then((fetchRes) => {
-        // Cache new static assets
-        if (fetchRes.status === 200) {
-          const resClone = fetchRes.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, resClone);
-          });
-        }
-        return fetchRes;
-      }).catch(() => {
-        // Fallback for failed network requests (e.g. offline page)
-        // If it's a page request, return index.html
-        if (event.request.headers.get('accept').includes('text/html')) {
+    fetch(event.request).then((networkRes) => {
+      // Update cache with fresh response
+      if (networkRes.status === 200) {
+        const resClone = networkRes.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, resClone);
+        });
+      }
+      return networkRes;
+    }).catch(() => {
+      // Offline — serve from cache
+      return caches.match(event.request).then((cachedRes) => {
+        if (cachedRes) return cachedRes;
+        // If HTML page not in cache, return index.html as fallback
+        if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
           return caches.match('/index.html');
         }
       });

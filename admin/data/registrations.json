@@ -1,0 +1,57 @@
+[
+  {
+    "id": "reg-001",
+    "name": "Hoàng Thanh Dung",
+    "ambassador_code": "GE-11198",
+    "email": "thanhdung@gmail.com",
+    "phone": "0912 345 678",
+    "campaign_id": "topuni-svact",
+    "campaign_name": "Tuyển sinh Đại học TopUni S-VACT 2026",
+    "status": "approved",
+    "registered_at": "2026-07-05T10:30:00Z"
+  },
+  {
+    "id": "reg-002",
+    "name": "Hoàng Thanh Dung",
+    "ambassador_code": "GE-11198",
+    "email": "thanhdung@gmail.com",
+    "phone": "0912 345 678",
+    "campaign_id": "easyspeak-adults",
+    "campaign_name": "Khóa giao tiếp Tiếng Anh Easy SPEAK",
+    "status": "approved",
+    "registered_at": "2026-07-05T10:30:00Z"
+  },
+  {
+    "id": "reg-003",
+    "name": "Hoàng Thanh Dung",
+    "ambassador_code": "GE-11198",
+    "email": "thanhdung@gmail.com",
+    "phone": "0912 345 678",
+    "campaign_id": "funix-workshop",
+    "campaign_name": "FUNiX IT Workshop & Bootcamp",
+    "status": "approved",
+    "registered_at": "2026-07-05T10:31:00Z"
+  },
+  {
+    "id": "reg-004",
+    "name": "Nguyễn Minh Anh",
+    "ambassador_code": "GE-20045",
+    "email": "minhanh@gmail.com",
+    "phone": "0987 654 321",
+    "campaign_id": "topuni-svact",
+    "campaign_name": "Tuyển sinh Đại học TopUni S-VACT 2026",
+    "status": "approved",
+    "registered_at": "2026-07-07T14:20:00Z"
+  },
+  {
+    "id": "reg-005",
+    "name": "Trần Văn Hoàng",
+    "ambassador_code": "GE-30112",
+    "email": "vanhoang@gmail.com",
+    "phone": "0909 111 222",
+    "campaign_id": "easyspeak-adults",
+    "campaign_name": "Khóa giao tiếp Tiếng Anh Easy SPEAK",
+    "status": "approved",
+    "registered_at": "2026-07-08T09:15:00Z"
+  }
+]

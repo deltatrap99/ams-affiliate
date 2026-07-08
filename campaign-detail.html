@@ -445,9 +445,11 @@ async function loadDynamicCampaign() {
   if (!campId) return; // If no ID, it might just be the static template, leave it as is
 
   try {
-    const res = await fetch(`http://localhost:3000/api/campaigns/${campId}`);
+    const res = await fetch('./campaigns.json');
     if (!res.ok) throw new Error('Campaign not found');
-    const camp = await res.json();
+    const campaigns = await res.json();
+    const camp = campaigns.find(c => c.id === campId);
+    if (!camp) throw new Error('Campaign not found');
 
     // Update Title
     document.title = `AMS — ${camp.name}`;

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AMS Admin — Đăng ký chiến dịch</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="admin-sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">AMS</div>
+    <div class="sidebar-logo-text">
+      AMS Admin
+      <small>Affiliate Management</small>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-label">Tổng quan</div>
+    <a href="index.html" class="sidebar-item">
+      <i class="fas fa-gauge-high"></i> Dashboard
+    </a>
+
+    <div class="sidebar-label">Quản lý</div>
+    <a href="campaigns.html" class="sidebar-item">
+      <i class="fas fa-bullhorn"></i> Chiến dịch
+    </a>
+    <a href="registrations.html" class="sidebar-item active">
+      <i class="fas fa-clipboard-list"></i> Đăng ký chiến dịch
+    </a>
+    <a href="leads.html" class="sidebar-item">
+      <i class="fas fa-users"></i> Lead & Đơn hàng
+    </a>
+    <a href="content.html" class="sidebar-item">
+      <i class="fas fa-images"></i> Content & Tài nguyên
+    </a>
+    <a href="affiliates.html" class="sidebar-item">
+      <i class="fas fa-handshake"></i> Affiliate
+    </a>
+
+    <div class="sidebar-label">Hệ thống</div>
+    <a href="settings.html" class="sidebar-item">
+      <i class="fas fa-gear"></i> Cài đặt
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-info">AMS Admin v1.0 · © 2026</div>
+  </div>
+</aside>
+
+<!-- HEADER -->
+<header class="admin-header">
+  <div class="header-left">
+    <div class="header-breadcrumb">
+      <i class="fas fa-home" style="font-size:11px; margin-right:4px; opacity:.5"></i>
+      Admin / <span>Đăng ký chiến dịch</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-admin-name">
+      Admin Hệ thống
+      <span class="header-admin-role">ADMIN</span>
+    </div>
+    <div class="admin-avatar">AD</div>
+  </div>
+</header>
+
+<!-- MAIN CONTENT -->
+<main class="admin-main">
+  <!-- Page Header -->
+  <div class="page-header ani ani-1">
+    <div>
+      <h1 class="page-title">Danh sách đăng ký chiến dịch</h1>
+      <p class="page-sub">Quản lý các đơn đăng ký tham gia chiến dịch Affiliate từ Đối tác</p>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-outline" onclick="loadRegistrations()">
+        <i class="fas fa-rotate"></i> Tải lại
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-grid ani ani-2" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi-card blue">
+      <div class="kpi-card-head">
+        <div class="kpi-label">Tổng đăng ký</div>
+        <div class="kpi-icon"><i class="fas fa-clipboard-list"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-total">—</div>
+      <div class="kpi-change">Tất cả đơn đăng ký</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-card-head">
+        <div class="kpi-label">Đã duyệt</div>
+        <div class="kpi-icon"><i class="fas fa-check-circle"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-approved">—</div>
+      <div class="kpi-change"><span class="up" id="kpi-approved-pct">—</span></div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-card-head">
+        <div class="kpi-label">Chờ duyệt</div>
+        <div class="kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+      </div>
+      <div class="kpi-value" id="kpi-pending">—</div>
+      <div class="kpi-change">Cần xử lý</div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card ani ani-3">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-clipboard-list" style="color:var(--blue)"></i> Đăng ký chiến dịch</div>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div class="table-wrap">
+        <table class="data-table" id="reg-table">
+          <thead>
+            <tr>
+              <th>Đối tác</th>
+              <th>Mã Đại sứ</th>
+              <th>Chiến dịch</th>
+              <th>Trạng thái</th>
+              <th>Ngày đăng ký</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="reg-body">
+            <tr><td colspan="6" class="loading-overlay"><span class="spinner"></span> Đang tải...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script src="admin.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', loadRegistrations);
+
+async function loadRegistrations() {
+  try {
+    const regs = await apiGet('/registrations');
+    const tbody = document.getElementById('reg-body');
+
+    // KPIs
+    document.getElementById('kpi-total').textContent = regs.length;
+    const approved = regs.filter(r => r.status === 'approved').length;
+    const pending = regs.filter(r => r.status === 'pending').length;
+    document.getElementById('kpi-approved').textContent = approved;
+    document.getElementById('kpi-pending').textContent = pending;
+    const pct = regs.length ? Math.round(approved / regs.length * 100) : 0;
+    document.getElementById('kpi-approved-pct').textContent = pct + '% tổng đơn';
+
+    if (regs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><i class="fas fa-inbox"></i><p>Chưa có đơn đăng ký nào</p></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = regs.sort((a, b) => new Date(b.registered_at) - new Date(a.registered_at)).map(reg => {
+      const statusClass = reg.status === 'approved' ? 'badge-valid' : reg.status === 'pending' ? 'badge-new' : 'badge-rejected';
+      const statusText = reg.status === 'approved' ? 'Đã duyệt' : reg.status === 'pending' ? 'Chờ duyệt' : 'Từ chối';
+
+      return `
+        <tr>
+          <td class="bold">
+            ${reg.name || '—'}
+            <div class="sub">${reg.email || ''}</div>
+          </td>
+          <td><span style="background:#eff6ff;color:#1e40af;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:700">${reg.ambassador_code || '—'}</span></td>
+          <td>
+            ${reg.campaign_name || '—'}
+            <div class="sub">${reg.campaign_id || ''}</div>
+          </td>
+          <td><span class="badge-status ${statusClass}">${statusText}</span></td>
+          <td style="font-size:12px;color:var(--txt3)">${formatDate(reg.registered_at)}</td>
+          <td>
+            ${reg.status === 'pending' ? `
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm btn-primary" onclick="approveReg('${reg.id}')"><i class="fas fa-check"></i> Duyệt</button>
+                <button class="btn btn-sm btn-danger" onclick="rejectReg('${reg.id}')"><i class="fas fa-xmark"></i></button>
+              </div>
+            ` : `<span style="font-size:11px;color:var(--txt3)">—</span>`}
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+  } catch (err) {
+    console.error('Load registrations error:', err);
+    document.getElementById('reg-body').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--red);padding:24px">Lỗi tải dữ liệu</td></tr>';
+  }
+}
+
+async function approveReg(id) {
+  try {
+    await apiPut(`/registrations/${id}`, { status: 'approved' });
+    showToast('Đã duyệt đơn đăng ký', 'success');
+    loadRegistrations();
+  } catch (err) {
+    showToast('Lỗi khi duyệt', 'error');
+  }
+}
+
+async function rejectReg(id) {
+  if (!confirm('Bạn chắc chắn muốn từ chối đơn đăng ký này?')) return;
+  try {
+    await apiPut(`/registrations/${id}`, { status: 'rejected' });
+    showToast('Đã từ chối đơn đăng ký', 'success');
+    loadRegistrations();
+  } catch (err) {
+    showToast('Lỗi khi từ chối', 'error');
+  }
+}
+</script>
+</body>
+</html>
