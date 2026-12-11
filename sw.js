@@ -1,13 +1,9 @@
-const CACHE_NAME = 'ams-affiliate-v7';
+const CACHE_NAME = 'ams-affiliate-v8';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/campaigns.html',
-  '/leads.html',
-  '/commission.html',
-  '/leaderboard.html',
   '/resources.html',
-  '/login.html',
   '/style.css',
   '/detail.css',
   '/mobile.css',
@@ -16,7 +12,7 @@ const ASSETS_TO_CACHE = [
   '/agent.html',
   '/agent.css',
   '/agent.js',
-  '/agent.webmanifest'
+  '/guard.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -69,7 +65,7 @@ self.addEventListener('fetch', (event) => {
         if (cachedRes) return cachedRes;
         // If HTML page not in cache, return index.html as fallback
         if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
-          return caches.match('/index.html');
+          return caches.match('/agent.html');
         }
       });
     })
