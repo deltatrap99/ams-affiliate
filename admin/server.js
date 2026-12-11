@@ -44,17 +44,7 @@ function writeJSON(file, data) {
 const SESSION_TTL = 8 * 3600 * 1000;
 const sessions = new Map(); // token -> { adminId, expires }
 
-function hashPassword(pw) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return `scrypt$${salt}$${crypto.scryptSync(pw, salt, 64).toString('hex')}`;
-}
-function verifyPassword(pw, stored) {
-  const [alg, salt, hash] = String(stored || '').split('$');
-  if (alg !== 'scrypt' || !salt || !hash) return false;
-  const a = Buffer.from(hash, 'hex');
-  const b = crypto.scryptSync(String(pw), salt, 64);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+const { hashPassword, verifyPassword, parseCookies } = require('./lib/auth');
 // One-off migration: hash any plaintext password found in admins.json
 (function migrateAdmins() {
   const admins = readJSON('admins.json');
@@ -66,7 +56,6 @@ function verifyPassword(pw, stored) {
 })();
 
 const publicAdmin = (a) => { const { password, password_hash, ...rest } = a; return rest; };
-const parseCookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, v.join('=')]));
 function currentAdmin(req) {
   const s = sessions.get(parseCookies(req).ams_session);
   if (!s || s.expires < Date.now()) return null;
@@ -107,6 +96,7 @@ require('./lib/seed').seed();
 const v2 = require('./routes/v2');
 app.use('/api/public', v2.pub);
 app.use('/api/v2', requireAuth, v2.api);
+app.use('/api/agent', require('./routes/agent'));
 setInterval(() => { try { require('./lib/domain').runJobs(); } catch (e) { console.error('jobs', e.message); } }, 15 * 60 * 1000).unref();
 
 // ---------------------------------------------------------------------------
@@ -243,7 +233,7 @@ apiRouter.patch('/leads/:id/status', (req, res) => {
 
 const PUBLIC_READ = /^\/(campaigns|contents)(\/[^/]+)?$/;
 app.use('/api', (req, res, next) => {
-  if (req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/v2/')) return next();
+  if (req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/v2/') || req.path.startsWith('/agent/')) return next();
   if (req.method === 'GET' && PUBLIC_READ.test(req.path)) return next();
   return requireAuth(req, res, next);
 }, apiRouter);

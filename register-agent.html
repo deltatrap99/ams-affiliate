@@ -15,10 +15,12 @@ button{padding:12px;border:0;border-radius:10px;background:#2563eb;color:#fff;fo
 <div><label>Tỉnh/Thành phố *</label><input name="province" required list="prov"></div>
 <datalist id="prov"><option>Hà Nội</option><option>TP. Hồ Chí Minh</option><option>Đà Nẵng</option><option>Hải Phòng</option><option>Cần Thơ</option><option>Huế</option></datalist>
 <div><label>Upline (đúng Họ-Tên hoặc mã đại sứ)</label><input name="upline" placeholder="Ví dụ: Hoàng Thanh Dung hoặc GE-11198"></div>
+<div><label>Mật khẩu đăng nhập cổng Đại sứ * (tối thiểu 8 ký tự)</label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
 <div><label>Mô hình đối tác</label><select name="model" id="model"></select></div>
 <div id="err"></div><button>Đăng ký</button></form>
-<div class="done" id="done"><h1>Đăng ký thành công 🎉</h1><p>Mã đại sứ của bạn</p><div class="code" id="code"></div><p>Link giới thiệu đã hoạt động:</p><input id="link" readonly onclick="this.select()"><p>Chúng tôi đã gửi email chào mừng kèm hướng dẫn.</p></div>
+<div class="done" id="done"><h1>Đăng ký thành công 🎉</h1><p>Mã đại sứ của bạn</p><div class="code" id="code"></div><p>Link giới thiệu đã hoạt động:</p><input id="link" readonly onclick="this.select()"><p>Chúng tôi đã gửi email chào mừng kèm hướng dẫn.</p><a href="/agent.html" style="text-align:center;padding:12px;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none">Vào cổng Đại sứ</a></div>
 <script>
+const up=new URLSearchParams(location.search).get('upline');if(up)document.querySelector('[name=upline]').value=up;
 fetch('/api/public/meta').then(r=>r.json()).then(m=>{model.innerHTML=Object.entries(m.models).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')});
 f.onsubmit=async e=>{e.preventDefault();err.textContent='';const r=await fetch('/api/public/register-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});const d=await r.json();
 if(r.ok){f.style.display='none';done.style.display='grid';code.textContent=d.code;link.value=d.affiliate_link}else err.textContent=d.error||'Có lỗi xảy ra'};

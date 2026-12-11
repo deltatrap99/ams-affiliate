@@ -18,7 +18,7 @@ pub.post('/register-agent', (req, res) => {
   if (Date.now() - rec.t > 3600000) { rec.n = 0; rec.t = Date.now(); }
   if (++rec.n > 20) return res.status(429).json({ error: 'Thử lại sau' });
   hits.set(req.ip, rec);
-  try { const a = d.registerAgent(req.body || {}); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level }); }
+  try { const a = d.registerAgent(req.body || {}); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level, can_login: !!a.password_hash }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 pub.post('/ldp-lead', (req, res) => {
@@ -37,7 +37,7 @@ api.get('/meta', (_req, res) => res.json({ levels: cfg.LEVELS, groups: cfg.PRODU
 
 api.get('/agents', can('agents'), wrap((req) => {
   const q = req.query;
-  let list = d.withStatus(store.read('agents'), store.read('orders'));
+  let list = d.withStatus(store.read('agents'), store.read('orders')).map(d.publicAgent);
   const idx = Object.fromEntries(list.map((a) => [a.id, a]));
   if (q.status) list = list.filter((a) => a.status_layer === q.status);
   if (q.level) list = list.filter((a) => a.level === +q.level);
@@ -47,13 +47,21 @@ api.get('/agents', can('agents'), wrap((req) => {
   for (const a of d.withStatus(store.read('agents'), store.read('orders'))) counts[a.status_layer] = (counts[a.status_layer] || 0) + 1;
   return { total: list.length, counts, items: list.map((a) => ({ ...a, level_name: cfg.LEVELS[a.level], upline_name: idx[a.upline_id]?.name || null })) };
 }));
-api.post('/agents', can('agents'), wrap((req, res) => { res.status(201); return d.registerAgent(req.body || {}); }));
+api.post('/agents', can('agents'), wrap((req, res) => { res.status(201); return d.publicAgent(d.registerAgent(req.body || {})); }));
 api.patch('/agents/:id', can('agents'), wrap((req) => {
   const agents = store.read('agents'); const a = agents.find((x) => x.id === req.params.id);
   if (!a) { const e = new Error('Không tìm thấy'); e.status = 404; throw e; }
   for (const k of ['province', 'support_id', 'model', 'link_active']) if (k in req.body) a[k] = req.body[k];
   if ('level' in req.body) { const l = +req.body.level; if (l >= 0 && l <= 9) { a.level = l; a.level_history = [...(a.level_history || []), { level: l, at: new Date().toISOString(), reason: 'Admin cập nhật' }]; } }
-  store.write('agents', agents); return a;
+  store.write('agents', agents); return d.publicAgent(a);
+}));
+// Cấp mật khẩu tạm cho đại sứ (hiển thị một lần; bắt buộc đổi ở lần đăng nhập đầu)
+api.post('/agents/:id/reset-password', can('agents'), wrap((req) => {
+  const agents = store.read('agents'); const a = agents.find((x) => x.id === req.params.id);
+  if (!a) { const e = new Error('Không tìm thấy'); e.status = 404; throw e; }
+  const temp = require('crypto').randomBytes(6).toString('base64url');
+  a.password_hash = require('../lib/auth').hashPassword(temp); a.must_change_password = true; store.write('agents', agents);
+  return { code: a.code, login: a.code, temp_password: temp };
 }));
 
 api.get('/orders', can('orders'), wrap((req) => d.listOrders(req.query)));
