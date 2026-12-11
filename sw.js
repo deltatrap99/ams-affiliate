@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-affiliate-v6';
+const CACHE_NAME = 'ams-affiliate-v7';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -8,7 +8,6 @@ const ASSETS_TO_CACHE = [
   '/leaderboard.html',
   '/resources.html',
   '/login.html',
-  '/platform.html',
   '/style.css',
   '/detail.css',
   '/mobile.css',
