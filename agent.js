@@ -89,7 +89,7 @@ function showLogin(msg) {
 
 /* ---------- Khung ứng dụng ---------- */
 const TITLES = {
-  today: () => ['Tổng quan', `${hello()}, ${firstName(S.today.me.name)}`],
+  today: () => ['Tổng quan', (() => { const d = new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }); return d.charAt(0).toUpperCase() + d.slice(1); })()],
   orders: () => ['Đơn hàng', 'Theo dõi đơn của bạn và hoàn thiện cọc'],
   team: () => S.teamTab === 'rank' ? ['Xếp hạng', 'Bảng xếp hạng tuyển sinh và tuyển dụng theo tháng'] : ['Đội nhóm', 'Thành viên trực tiếp và doanh thu của đội'],
   contacts: () => ['Contact', 'Khách hàng tiềm năng và contact tuyển dụng'],
@@ -100,78 +100,145 @@ const TITLES = {
   ican: () => ['ICAN Learning Platform', 'Tạo tài khoản học ICAN, quản lý kho tài khoản và theo dõi học tập'],
   notices: () => ['Thông báo từ Galaxy Education', 'Thông báo chương trình, đơn hàng, đội nhóm và khách hàng'],
 };
+// Trạng thái giao diện (thu gọn sidebar, nhóm menu) giữ qua các lần mở
+const UI = (() => { try { return JSON.parse(localStorage.getItem('ams_ui')) || {}; } catch { return {}; } })();
+const saveUI = () => { try { localStorage.setItem('ams_ui', JSON.stringify(UI)); } catch { /* quota */ } };
+UI.grp = UI.grp || {};
+let lastTab = null;
+function sideNav() {
+  const t = S.today, sub = (n) => (n ? `<span class="bg">${n}</span>` : '');
+  const active = (k) => (k === 'rank' ? S.tab === 'team' && S.teamTab === 'rank' : k === 'team' ? S.tab === 'team' && S.teamTab !== 'rank' : S.tab === k);
+  const item = (k, label, icon, extra = '', act = 'go', on = active(k)) => `<button data-act="${act}" data-k="${k}" class="ni ${on ? 'on' : ''}" title="${esc(label)}">${ico(icon)}<span class="lb">${label}</span>${extra}</button>`;
+  const grp = (id, label, body) => `<div class="grp ${UI.grp[id] ? 'shut' : ''}" data-g="${id}"><button class="grp-h" data-act="grp" data-k="${id}"><span>${label}</span>${ico('chev')}</button><div class="grp-b"><div>${body}</div></div></div>`;
+  const dep = t.actions.deposits_due.length, un = t.notifications.unread;
+  return `<i class="ind"></i>`
+    + grp('work', 'Làm việc', item('today', 'Tổng quan', 'home') + item('orders', 'Đơn hàng', 'bag', sub(dep)) + item('team', 'Đội nhóm', 'users') + item('rank', 'Xếp hạng', 'trophy') + item('contacts', 'Contact', 'contact'))
+    + grp('res', 'Tài nguyên', item('campaigns', 'Chiến dịch', 'megaphone') + item('resources', 'Tài nguyên nội dung', 'book') + item('rates', 'Bảng hoa hồng', 'percent') + item('notices', 'Thông báo từ Galaxy', 'bell', sub(un)))
+    + grp('ican', 'ICAN Learning Platform', [['new', 'Tạo mới tài khoản ICAN', 'plus'], ['store', 'Kho tài khoản ICAN', 'users'], ['study', 'Thông tin học tập ICAN', 'school']].map(([k, l, i]) => item(k, l, i, '', 'icanGo', S.tab === 'ican' && S.icanTab === k)).join(''))
+    + grp('acc', 'Tài khoản', item('me', 'Hồ sơ và mã QR', 'user'));
+}
+// Thanh chỉ báo trượt tới mục đang chọn
+function moveInd(instant) {
+  const nav = $('.side nav'), ind = nav && $('.ind', nav), on = nav && $('.ni.on', nav); if (!ind) return;
+  const vis = on && on.offsetParent && !on.closest('.grp.shut');
+  if (!vis) { ind.style.opacity = 0; return; }
+  if (instant) ind.style.transition = 'none';
+  ind.style.opacity = 1; ind.style.transform = `translateY(${on.offsetTop}px)`; ind.style.height = on.offsetHeight + 'px';
+  if (instant) { ind.offsetHeight; ind.style.transition = ''; }
+}
 function shell() {
   const t = S.today, me = t.me, pend = outbox().length;
   const [title, subt] = TITLES[S.tab]();
   const sub = SUBPAGES.includes(S.tab);
-  const active = (k) => (k === 'rank' ? S.tab === 'team' && S.teamTab === 'rank' : k === 'team' ? S.tab === 'team' && S.teamTab !== 'rank' : S.tab === k);
-  const nav = (k, label, icon, extra = '') => `<button data-act="go" data-k="${k}" class="${active(k) ? 'on' : ''}">${ico(icon)}${label}${extra}</button>`;
   const bell = `<button class="icon-btn" data-act="go" data-k="notices" aria-label="Thông báo">${ico('bell')}${t.notifications.unread ? `<span class="dot">${t.notifications.unread}</span>` : ''}</button>`;
   const tabOn = (k) => (k === 'me' ? S.tab === 'me' || sub : S.tab === k);
-  root.innerHTML = `<div class="shell">
-    <aside class="side"><div class="brand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"><small>Cổng Đại sứ</small></div>
-      <nav><div class="grp">Làm việc</div>${nav('today', 'Tổng quan', 'home')}${nav('orders', 'Đơn hàng', 'bag', t.actions.deposits_due.length ? `<span class="bg">${t.actions.deposits_due.length}</span>` : '')}${nav('team', 'Đội nhóm', 'users')}${nav('rank', 'Xếp hạng', 'trophy')}${nav('contacts', 'Contact', 'contact')}
-        <div class="grp">Tài nguyên</div>${nav('campaigns', 'Chiến dịch', 'megaphone')}${nav('resources', 'Tài nguyên nội dung', 'book')}${nav('rates', 'Bảng hoa hồng', 'percent')}${nav('notices', 'Thông báo từ Galaxy', 'bell', t.notifications.unread ? `<span class="bg">${t.notifications.unread}</span>` : '')}
-        <div class="grp">ICAN Learning Platform</div>${[['new', 'Tạo mới tài khoản ICAN', 'plus'], ['store', 'Kho tài khoản ICAN', 'users'], ['study', 'Thông tin học tập ICAN', 'school']].map(([k, l, i]) => `<button data-act="icanGo" data-k="${k}" class="${S.tab === 'ican' && S.icanTab === k ? 'on' : ''}">${ico(i)}${l}</button>`).join('')}
-        <div class="grp">Tài khoản</div>${nav('me', 'Hồ sơ và mã QR', 'user')}</nav>
-      <div class="me"><div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div><div>${stPill(me.status_layer)}</div><button class="out" data-act="logout">${ico('logout')}Đăng xuất</button></div></aside>
+  const parts = {
+    sme: `<div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div><div class="me-f">${stPill(me.status_layer)}<button class="out" data-act="logout" title="Đăng xuất">${ico('logout')}<span class="lb">Đăng xuất</span></button></div>`,
+    mh: `<div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div>${bell}`,
+    tb: `<div><h1>${esc(title)}</h1><p>${esc(subt)}</p></div><div class="act"><button class="btn" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button>${bell}</div>`,
+    bn: `${S.stale ? '<div class="banner off">Đang xem dữ liệu đã lưu vì không có mạng</div>' : ''}${pend ? `<div class="banner pend">${pend} đơn đang chờ đồng bộ khi có mạng</div>` : ''}${sub ? `<div class="subhead only-m"><button data-act="go" data-k="me" aria-label="Quay lại">${ico('back')}</button><div><b>${esc(title)}</b></div></div>` : ''}`,
+    tabs: TABS.map(([k, l, i]) => `<button data-act="go" data-k="${k}" class="${tabOn(k) ? 'on' : ''}">${ico(i)}${l}${k === 'orders' && t.actions.deposits_due.length ? `<span class="badge">${t.actions.deposits_due.length}</span>` : ''}</button>`).join(''),
+  };
+  const navHtml = sideNav();
+  if (!$('.shell', root)) {
+    root.innerHTML = `<div class="shell ${UI.rail ? 'rail' : ''}">
+    <aside class="side"><div class="brand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"><img class="mark" src="/icon-192.png" alt=""><small>Cổng Đại sứ</small><button class="rail-btn" data-act="rail" title="Thu gọn hoặc mở rộng menu" aria-label="Thu gọn menu">${ico('panel')}</button></div>
+      <nav>${navHtml}</nav><div class="me" id="sme">${parts.sme}</div></aside>
     <div class="main">
       <div class="mbrand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"></div>
-      <header class="mhead"><div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div>${bell}</header>
-      <div class="topbar"><div><h1>${esc(title)}</h1><p>${esc(subt)}</p></div><div class="act"><button class="btn" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button>${bell}</div></div>
-      ${S.stale ? '<div class="banner off">Đang xem dữ liệu đã lưu vì không có mạng</div>' : ''}${pend ? `<div class="banner pend">${pend} đơn đang chờ đồng bộ khi có mạng</div>` : ''}
-      ${sub ? `<div class="subhead only-m"><button data-act="go" data-k="me" aria-label="Quay lại">${ico('back')}</button><div><b>${esc(title)}</b></div></div>` : ''}
+      <header class="mhead" id="mh">${parts.mh}</header>
+      <div class="topbar" id="tb">${parts.tb}</div>
+      <div id="bn">${parts.bn}</div>
       <div class="content" id="view"></div></div></div>
-    <button class="fab ${S.tab === 'me' || sub ? 'hide' : ''}" data-act="newOrder" aria-label="Tạo đơn nhanh">${ico('plus')}Tạo đơn</button>
-    <nav class="tabs"><div class="in">${TABS.map(([k, l, i]) => `<button data-act="go" data-k="${k}" class="${tabOn(k) ? 'on' : ''}">${ico(i)}${l}${k === 'orders' && t.actions.deposits_due.length ? `<span class="badge">${t.actions.deposits_due.length}</span>` : ''}</button>`).join('')}</div></nav>`;
-  view();
+    <button class="fab" data-act="newOrder" aria-label="Tạo đơn nhanh">${ico('plus')}Tạo đơn</button>
+    <nav class="tabs"><div class="in">${parts.tabs}</div></nav>`;
+    $('.side nav').addEventListener('scroll', () => { UI.navTop = $('.side nav').scrollTop; }, { passive: true });
+    $('.side nav').scrollTop = UI.navTop || 0;
+    requestAnimationFrame(() => moveInd(true));
+  } else {
+    const nav = $('.side nav');
+    if (nav.dataset.h !== navHtml) { const top = nav.scrollTop; nav.innerHTML = navHtml; nav.scrollTop = top; requestAnimationFrame(() => moveInd(true)); }
+    else moveInd();
+    for (const id of ['sme', 'mh', 'tb', 'bn']) { const el = $('#' + id); if (el.dataset.h !== parts[id]) { el.innerHTML = parts[id]; el.dataset.h = parts[id]; } }
+    $('nav.tabs .in').innerHTML = parts.tabs;
+  }
+  $('.side nav').dataset.h = navHtml;
+  $('.fab').classList.toggle('hide', S.tab === 'me' || sub);
+  const changed = lastTab !== S.tab; lastTab = S.tab;
+  view(changed);
 }
 const V = { today: vToday, orders: vOrders, team: vTeam, contacts: vContacts, me: vMe, campaigns: vCampaigns, resources: vResources, notices: vNotices, rates: vRates, ican: vIcan };
-async function view() {
-  const el = $('#view'); if (!el) return;
-  try { el.innerHTML = await V[S.tab](); } catch (e) { if (e.status !== 401) el.innerHTML = `<div class="card">${empty(e.message)}</div>`; }
+let viewSeq = 0;
+async function view(enter) {
+  const el = $('#view'); if (!el) return; const seq = ++viewSeq;
+  if (enter) el.classList.add('busy');
+  let html; try { html = await V[S.tab](); } catch (e) { if (e.status === 401) return; html = `<div class="card">${empty(e.message)}</div>`; }
+  if (seq !== viewSeq) return; // người dùng đã chuyển trang khác
+  el.innerHTML = html; el.classList.remove('busy');
+  if (enter) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
 }
 
 /* ---------- Tổng quan ---------- */
 function vToday() {
-  const t = S.today, m = t.month, g = t.goal, a = t.actions, rp = t.reports, net = rp.network, pr = rp.prospects[S.scope];
-  const delta = m.change_pct == null ? '' : `<span class="delta ${m.change_pct >= 0 ? 'up' : 'dn'}">${m.change_pct >= 0 ? '+' : '-'}${Math.abs(m.change_pct)}%</span> so với tháng trước`;
-  const due = a.deposits_due.map((o) => `<div class="item" data-act="order" data-id="${esc(o.id)}"><div class="av">${ico('wallet')}</div><div class="mid"><b>${esc(o.customer)}</b><span>${esc(o.product)}</span><span>Còn lại ${vnd(o.remaining)}</span></div><div class="end">${o.hours_left != null && o.hours_left <= 24 ? pill(o.hours_left <= 0 ? 'Quá hạn' : 'Còn ' + o.hours_left + ' giờ', 'p-bad') : pill('Hạn ' + fday(o.due_at), 'p-warn')}</div></div>`).join('');
-  const leads = a.leads.map((c) => `<div class="item" data-act="go" data-k="contacts"><div class="av">${esc(initials(c.name))}</div><div class="mid"><b>${esc(c.name)}</b><span>${c.age_days} ngày kể từ khi nhận, giai đoạn L${c.level}</span>${c.stale ? '<span style="color:var(--warn)">Cần liên hệ lại</span>' : ''}</div><div class="end">${pill('Còn ' + c.days_left + ' ngày', c.days_left <= 7 ? 'p-bad' : 'p-info')}</div></div>`).join('');
-  const mx = Math.max(1, ...t.trend.map((x) => x.commission));
-  const chart = `<div class="chart">${t.trend.map((x, i) => `<div class="c ${i === t.trend.length - 1 ? 'now' : ''}" title="${esc(x.key)}: ${vnd(x.commission)}"><em>${x.commission ? short(x.commission) : ''}</em><div class="b" style="height:${Math.max(3, (x.commission / mx) * 100 * 0.78)}%"></div><span>T${esc(x.key.slice(5))}</span></div>`).join('')}</div>`;
-  const totalRev = net.personal_revenue + net.team_revenue; const pPct = totalRev ? Math.round((net.personal_revenue / totalRev) * 100) : 0;
-  const rows = pr.rows.map((r, i, arr) => `<tr><td>${i === 0 || arr[i - 1].brand !== r.brand ? `<b>${esc(r.brand)}</b>` : ''}</td><td>${esc(r.family)}</td><td class="r">${r.l0}</td><td class="r">${r.l5}</td></tr>`).join('');
+  const t = S.today, me = t.me, m = t.month, g = t.goal, a = t.actions, rp = t.reports, net = rp.network, pr = rp.prospects[S.scope];
   const perM = `tháng ${rp.month.slice(5)}/${rp.month.slice(0, 4)}`;
-  return `<div class="kpis">
-    ${kpi('Hoa hồng tạm tính', vnd(m.commission), delta, 'cash', 'g')}
-    ${kpi('Doanh số cá nhân', vnd(net.personal_revenue), `${m.orders} đơn đã thanh toán`, 'chart')}
-    ${kpi('Doanh số đội ngũ', vnd(net.team_revenue), `${net.total} đại sứ trong đội ngũ`, 'users', 'v')}
-    ${kpi('Chờ hoàn cọc', vnd(m.pending_commission), `${m.pending_orders} đơn hoa hồng dự kiến`, 'wallet', 'o')}</div>
-  <div class="kpis">
-    ${kpi('Khách hàng tiềm năng L0', String(pr.l0), `Đăng ký qua landing page và testsite, ${perM}`, 'target', '')}
-    ${kpi('Hoàn thành học thử L5', String(pr.l5), pr.cr == null ? 'Chưa có dữ liệu L0' : `${pr.cr}% so với L0, ${perM}`, 'check', 'g')}
-    ${kpi('Đại sứ mới mở mã', String(net.new_this_month), `Trong đội ngũ, ${perM}`, 'user', 'v')}
-    ${kpi('Đại sứ đang hoạt động', `${net.active}<small style="font-size:15px;color:var(--mut);font-weight:600"> / ${net.total}</small>`, `${net.active_rate}% có đơn trong 30 ngày`, 'users', 'o')}</div>
-  <div class="cols two-one">
-    <div class="col">
-      <div class="card" style="order:6"><h3>Hoa hồng 6 tháng gần nhất<small>Tạm tính</small></h3>${chart}</div>
-      <div class="card" style="order:4"><h3>Khách hàng tiềm năng theo sản phẩm
-        <div class="seg sm"><button class="${S.scope === 'me' ? 'on' : ''}" data-act="scope" data-k="me">Cá nhân</button><button class="${S.scope === 'team' ? 'on' : ''}" data-act="scope" data-k="team">Cả đội</button></div></h3>
-        <div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Thương hiệu</th><th>Sản phẩm</th><th class="r">L0</th><th class="r">L5</th></tr></thead><tbody>${rows}
-        <tr class="sum"><td></td><td><b>Tổng</b></td><td class="r"><b>${pr.l0}</b></td><td class="r"><b>${pr.l5}</b></td></tr></tbody></table></div><p class="mut" style="margin:10px 0 0;font-size:12px">L0: đăng ký qua landing page hoặc testsite. L5: hoàn thành học thử hoặc đánh giá năng lực.</p></div>
-      <div class="card" style="order:3"><h3>Việc cần làm hôm nay</h3>${due || leads ? `<div class="list">${due}${leads}</div>` : empty('Không có việc gấp. Hãy tạo đơn mới hoặc chia sẻ link giới thiệu.')}${a.leads_total > a.leads.length ? `<div class="empty">Còn ${a.leads_total - a.leads.length} contact khác</div>` : ''}</div>
-    </div>
-    <div class="col">
-      <div class="card" style="order:1"><h3>Mục tiêu hoa hồng tháng <button class="btn sm ghost" data-act="goal">Đổi mục tiêu</button></h3>
-        <div class="goal-n"><b>${g.pct}%</b><span>${vnd(g.achieved)} trên ${vnd(g.target)}</span></div><div class="bar ${g.pct >= 100 ? 'ok' : ''}"><i style="width:${g.pct}%"></i></div>
-        <div class="sub"><span>${g.remaining ? 'Còn thiếu' : 'Trạng thái'}</span><b>${g.remaining ? vnd(g.remaining) : 'Đã đạt mục tiêu'}</b></div></div>
-      ${t.next_step ? `<div class="card next" style="order:2"><b>${esc(t.next_step.title)}</b><div style="font-size:13px;margin-top:4px;color:var(--ink2)">${esc(t.next_step.body)}</div></div>` : ''}
-      <div class="card" style="order:5"><h3>Cơ cấu doanh số ${perM}<button class="btn sm ghost" data-act="go" data-k="team">Xem đội</button></h3>
-        <div class="goal-n" style="margin-bottom:8px"><b>${vnd(totalRev)}</b><span>Tổng doanh số</span></div>
-        <div class="split"><i style="width:${pPct}%"></i></div>
-        <div class="legend"><span><i class="d1"></i>Cá nhân ${vnd(net.personal_revenue)}</span><span><i class="d2"></i>Đội ngũ ${vnd(net.team_revenue)}</span></div></div>
-    </div></div>`;
+  const delta = m.change_pct == null ? '' : `<span class="delta ${m.change_pct >= 0 ? 'up' : 'dn'}">${m.change_pct >= 0 ? '▲' : '▼'} ${Math.abs(m.change_pct)}%</span> so với tháng trước`;
+  // Vòng tiến độ mục tiêu
+  const R = 52, C = 2 * Math.PI * R, pct = Math.min(100, g.pct || 0);
+  const ring = `<div class="ring" role="img" aria-label="Đạt ${g.pct}% mục tiêu"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="${R}" class="rt"/><circle cx="64" cy="64" r="${R}" class="rv" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="--off:${C * (1 - pct / 100)}"/></svg><div><b>${g.pct}%</b><span>mục tiêu</span></div></div>`;
+  const hero = `<section class="hero">
+    <div class="hero-l"><span class="hero-eb">${ico('spark')}${hello()}</span><h2>${esc(firstName(me.name))}, đây là bức tranh ${perM} của bạn</h2>
+      <div class="hero-meta">${stPill(me.status_layer)}<span>L${me.level} ${esc(me.level_name || LVN[me.level] || '')}</span><span>Mã ${esc(me.code)}</span></div>
+      <div class="qa">
+        <button data-act="newOrder">${ico('plus')}<b>Tạo đơn</b><small>Ghi nhận đơn mới</small></button>
+        <button data-act="copyLink">${ico('link')}<b>Link bán hàng</b><small>Sao chép link của bạn</small></button>
+        <button data-act="invite">${ico('users')}<b>Mời đại sứ</b><small>Chia sẻ link tuyển dụng</small></button>
+        <button data-act="go" data-k="rates">${ico('percent')}<b>Bảng hoa hồng</b><small>%DSC tháng này</small></button>
+      </div></div>
+    <div class="hero-r">${ring}<div class="hero-goal"><span>Hoa hồng tạm tính</span><b>${vnd(g.achieved)}</b><small>trên mục tiêu ${vnd(g.target)}</small>
+      <em>${g.remaining ? 'Còn thiếu ' + vnd(g.remaining) : 'Đã đạt mục tiêu tháng'}</em><button class="lnk" data-act="goal">${ico('edit')}Đổi mục tiêu</button></div></div>
+  </section>`;
+  // Đường xu hướng nhỏ trong ô hoa hồng
+  const tr = t.trend.map((x) => x.commission), tmax = Math.max(1, ...tr);
+  const spark = tr.length > 1 ? `<svg class="spk" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline points="${tr.map((v, i) => `${(i / (tr.length - 1)) * 100},${30 - (v / tmax) * 26}`).join(' ')}"/></svg>` : '';
+  const kp = (label, value, sub, icon, tone, extra = '') => `<div class="kpi k2 ${tone}"><div class="l"><i>${ico(icon)}</i>${esc(label)}</div><div class="v">${value}</div><div class="s">${sub || '&nbsp;'}</div>${extra}</div>`;
+  const kpis = `<div class="kpis">
+    ${kp('Hoa hồng tạm tính', vnd(m.commission), delta || 'Tháng này', 'cash', 'g', spark)}
+    ${kp('Doanh số cá nhân', vnd(net.personal_revenue), `${m.orders} đơn đã thanh toán`, 'chart', 'b')}
+    ${kp('Doanh số đội ngũ', vnd(net.team_revenue), `${net.total} đại sứ trong đội ngũ`, 'users', 'v')}
+    ${kp('Chờ hoàn cọc', vnd(m.pending_commission), `${m.pending_orders} đơn hoa hồng dự kiến`, 'wallet', 'o')}</div>`;
+  const meter = (v, max) => `<div class="mt"><i style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 0}%"></i></div>`;
+  const funnel = `<div class="card strip">
+    <div><span>Khách tiềm năng L0</span><b>${pr.l0}</b><small>Landing page và testsite</small></div>
+    <div><span>Hoàn thành học thử L5</span><b>${pr.l5}${pr.cr != null ? `<em>${pr.cr}%</em>` : ''}</b>${meter(pr.l5, pr.l0)}</div>
+    <div><span>Đại sứ mới mở mã</span><b>${net.new_this_month}</b><small>Trong đội ngũ, ${perM}</small></div>
+    <div><span>Đại sứ đang hoạt động</span><b>${net.active}<em>/ ${net.total}</em></b>${meter(net.active, net.total)}</div></div>`;
+  // Biểu đồ cột hoa hồng 6 tháng: một chuỗi, một màu, tooltip khi rê chuột
+  const mx = Math.max(1, ...tr), step = mx > 0 ? Math.pow(10, Math.floor(Math.log10(mx))) : 1, top = Math.ceil(mx / step) * step || 1;
+  const grid = [1, .5, 0].map((f) => `<div class="gl" style="bottom:${f * 100}%"><span>${f ? short(top * f) : '0'}</span></div>`).join('');
+  const bars = t.trend.map((x, i) => { const now = i === t.trend.length - 1; return `<div class="c ${now ? 'now' : ''}" tabindex="0"><div class="b" style="height:${Math.max(1.5, (x.commission / top) * 100)}%">${now && x.commission ? `<em>${short(x.commission)}</em>` : ''}</div><div class="tip"><b>${vnd(x.commission)}</b>Tháng ${esc(x.key.slice(5))}/${esc(x.key.slice(0, 4))}</div><span>T${esc(x.key.slice(5))}</span></div>`; }).join('');
+  const chart = `<div class="card"><h3>Hoa hồng tạm tính theo tháng<small>6 tháng gần nhất</small></h3><div class="bchart"><div class="plot">${grid}${bars}</div></div></div>`;
+  // Việc cần làm
+  const due = a.deposits_due.map((o) => { const hot = o.hours_left != null && o.hours_left <= 24; return `<div class="task ${hot ? 'hot' : ''}" data-act="order" data-id="${esc(o.id)}"><i>${ico('wallet')}</i><div class="mid"><b>Hoàn thiện cọc: ${esc(o.customer)}</b><span>${esc(o.product)}, còn lại ${vnd(o.remaining)}</span></div>${hot ? pill(o.hours_left <= 0 ? 'Quá hạn' : 'Còn ' + o.hours_left + ' giờ', 'p-bad') : pill('Hạn ' + fday(o.due_at), 'p-warn')}</div>`; }).join('');
+  const leads = a.leads.map((c) => `<div class="task" data-act="go" data-k="contacts"><i class="c">${esc(initials(c.name))}</i><div class="mid"><b>${esc(c.name)}</b><span>Giai đoạn L${c.level}, nhận ${c.age_days} ngày trước${c.stale ? ', cần liên hệ lại' : ''}</span></div>${pill('Còn ' + c.days_left + ' ngày', c.days_left <= 7 ? 'p-bad' : 'p-info')}</div>`).join('');
+  const nTask = a.deposits_due.length + a.leads_total;
+  const tasks = `<div class="card"><h3>Việc cần làm hôm nay${nTask ? `<span class="cnt">${nTask}</span>` : ''}</h3>${due || leads ? `<div class="tasks">${due}${leads}</div>` : `<div class="allclear">${ico('check')}<b>Không có việc gấp</b><span>Hãy tạo đơn mới hoặc chia sẻ link giới thiệu.</span></div>`}${a.leads_total > a.leads.length ? `<button class="more" data-act="go" data-k="contacts">Xem thêm ${a.leads_total - a.leads.length} contact ${ico('arrow')}</button>` : ''}</div>`;
+  // Cơ cấu doanh số: thanh xếp chồng hai phần, có nhãn giá trị và tỉ lệ
+  const totalRev = net.personal_revenue + net.team_revenue, pPct = totalRev ? Math.round((net.personal_revenue / totalRev) * 100) : 0;
+  const mix = `<div class="card"><h3>Cơ cấu doanh số<button class="btn sm ghost" data-act="go" data-k="team">Xem đội ${ico('arrow')}</button></h3>
+    <div class="mix-t"><b>${vnd(totalRev)}</b><span>Tổng doanh số ${perM}</span></div>
+    <div class="mix">${totalRev ? `<i class="p" style="flex:${net.personal_revenue}"></i><i class="t" style="flex:${net.team_revenue}"></i>` : '<i class="z"></i>'}</div>
+    <div class="mix-l"><div><i class="p"></i><span>Cá nhân</span><b>${vnd(net.personal_revenue)}</b><em>${pPct}%</em></div><div><i class="t"></i><span>Đội ngũ</span><b>${vnd(net.team_revenue)}</b><em>${totalRev ? 100 - pPct : 0}%</em></div></div></div>`;
+  const next = t.next_step ? `<div class="card nextc"><i>${ico('spark')}</i><div><span>Bước tiếp theo gợi ý</span><b>${esc(t.next_step.title)}</b><p>${esc(t.next_step.body)}</p></div></div>` : '';
+  const rows = pr.rows.map((r, i, arr) => `<tr><td>${i === 0 || arr[i - 1].brand !== r.brand ? `<b>${esc(r.brand)}</b>` : ''}</td><td>${esc(r.family)}</td><td class="r">${r.l0}</td><td class="r">${r.l5}</td></tr>`).join('');
+  const prosp = `<div class="card"><h3>Khách hàng tiềm năng theo sản phẩm
+      <div class="seg sm"><button class="${S.scope === 'me' ? 'on' : ''}" data-act="scope" data-k="me">Cá nhân</button><button class="${S.scope === 'team' ? 'on' : ''}" data-act="scope" data-k="team">Cả đội</button></div></h3>
+      <div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Thương hiệu</th><th>Sản phẩm</th><th class="r">L0</th><th class="r">L5</th></tr></thead><tbody>${rows}
+      <tr class="sum"><td></td><td><b>Tổng</b></td><td class="r"><b>${pr.l0}</b></td><td class="r"><b>${pr.l5}</b></td></tr></tbody></table></div><p class="mut" style="margin:10px 0 0;font-size:12px">L0: đăng ký qua landing page hoặc testsite. L5: hoàn thành học thử hoặc đánh giá năng lực.</p></div>`;
+  const links = `<div class="card"><h3>Lối tắt</h3><div class="sc">${[['campaigns', 'Chiến dịch', 'megaphone'], ['resources', 'Tài nguyên', 'book'], ['ican', 'ICAN Learning', 'school'], ['me', 'Mã QR của tôi', 'qr']].map(([k, l, i]) => `<button data-act="go" data-k="${k}">${ico(i)}<span>${l}</span></button>`).join('')}</div></div>`;
+  return `${hero}${kpis}${funnel}<div class="cols two-one ov">
+    <div class="col">${tasks}${chart}${prosp}</div>
+    <div class="col">${next}${mix}${links}</div></div>`;
 }
 
 /* ---------- Đơn hàng ---------- */
@@ -569,10 +636,13 @@ async function copy(text) { try { await navigator.clipboard.writeText(text); toa
 async function refresh() { S.stale = false; try { S.today = await load('today', '/today'); } catch (e) { if (e.status === 401) return; } shell(); }
 function go(k) {
   if (k === 'rank') { S.tab = 'team'; S.teamTab = 'rank'; } else if (k === 'team') { S.tab = 'team'; S.teamTab = 'team'; } else if (V[k]) S.tab = k; else return;
-  history.replaceState(null, '', '#' + (k === 'rank' ? 'rank' : S.tab)); shell(); window.scrollTo(0, 0);
+  history.replaceState(null, '', '#' + (k === 'rank' ? 'rank' : S.tab)); const same = lastTab === S.tab; shell(); if (!same) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
 const acts = {
   go: (el) => go(el.dataset.k),
+  grp: (el) => { const g = el.closest('.grp'); const shut = !g.classList.contains('shut'); g.classList.toggle('shut', shut); UI.grp[el.dataset.k] = shut; saveUI(); moveInd(); setTimeout(() => moveInd(), 260); },
+  rail: () => { UI.rail = !UI.rail; saveUI(); $('.shell').classList.toggle('rail', UI.rail); setTimeout(() => moveInd(true), 280); },
+  copyLink: () => copy(S.today.me.affiliate_link),
   ofilter: (el) => { S.orderFilter = el.dataset.k; view(); },
   order: async (el) => { if (!S.orders) { try { S.orders = await load('orders_', '/orders?size=100'); } catch (e) { return toast(e.message); } } orderSheet(el.dataset.id); },
   rates: () => go('rates'), newOrder, addContact, addProspect, goal: goalSheet, pw: () => pwSheet(false), notifs: () => go('notices'), close: closeSheet,
@@ -602,7 +672,7 @@ const acts = {
   qrtab: (el) => { S.qrTab = el.dataset.k; view(); },
   copyText: (el) => copy(el.dataset.text), share: (el) => share(el.dataset.text),
   invite: () => share(S.today.me.recruit_link),
-  logout: async () => { try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } wipe(); S.catalog = S.lib = S.orders = S.team = S.contacts = null; showLogin(); },
+  logout: async () => { lastTab = null; try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } wipe(); S.catalog = S.lib = S.orders = S.team = S.contacts = null; showLogin(); },
   completeDeposit: async (el) => {
     if (!confirm('Xác nhận khách đã thanh toán phần còn lại?')) return; el.disabled = true;
     try { await api(`/orders/${el.dataset.id}/complete-deposit`, { method: 'POST', body: {} }); closeSheet(); toast('Đã hoàn thiện cọc'); S.orders = null; await refresh(); } catch (e) { toast(e.message); el.disabled = false; }
