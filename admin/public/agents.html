@@ -65,7 +65,7 @@
 
   <div class="page-header">
     <div><h1 class="page-title">Đại sứ & Đối tác</h1><p class="page-sub">Vòng đời L0–L9 và Agent Status Layer tự động</p></div>
-    <div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="location.href='/api/v2/export/agents.csv'"><i class="fas fa-download"></i> Xuất CSV</button><a class="btn btn-outline" href="/register-agent.html" target="_blank">Form đăng ký mã</a></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="location.href='/api/v2/export/agents.csv'"><i class="fas fa-download"></i> Xuất CSV</button><button class="btn btn-outline" onclick="batchLevel()">Cập nhật cấp bậc (batch)</button><a class="btn btn-outline" href="/register-agent.html" target="_blank">Form đăng ký mã</a></div>
   </div>
   <div class="stat-row" id="pills"></div>
   <div class="filters">
@@ -90,6 +90,9 @@ async function load(){
   $('tb').innerHTML=d.items.length?d.items.map(a=>`<tr><td><b>${esc(a.code)}</b></td><td>${esc(a.name)}</td><td>${esc(a.phone)}<br><small>${esc(a.email)}</small></td><td>${esc(a.province)}</td><td>${esc(META.models[a.model])}</td>
    <td>L${a.level} · ${esc(a.level_name)}</td><td>${a.status_layer?`<span class="chip st-${a.status_layer}">${META.statusLabels[a.status_layer]}</span>`:'—'}</td><td>${esc(a.upline_name||'—')}</td><td>${a.last_paid_at?new Date(a.last_paid_at).toLocaleDateString('vi-VN'):'Chưa có'}</td></tr>`).join(''):'<tr><td colspan="9" class="empty-state">Không có đại sứ phù hợp</td></tr>';
 }
+function batchLevel(){showModal('Cập nhật cấp bậc hàng loạt',`<p style="font-size:12px;color:#64748b">Mỗi dòng: <code>mã đại sứ,level</code> (0-9). Có thể dán từ Excel/CSV. Dòng tiêu đề "code,level" được bỏ qua.</p><textarea id="bl" class="form-input" rows="8" placeholder="GE-11198,8&#10;GE-11192,9"></textarea><input type="file" id="blf" accept=".csv,.txt" style="margin-top:8px" onchange="readF(this)">`,{footerHTML:'<button class="btn btn-outline" onclick="hideModal()">Huỷ</button><button class="btn btn-primary" onclick="sendBatch()">Cập nhật</button>'})}
+function readF(i){const f=i.files[0];if(f)f.text().then(t=>document.getElementById('bl').value=t)}
+async function sendBatch(){const r=await fetch('/api/v2/agents/batch-level',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csv:document.getElementById('bl').value})});const d=await r.json();if(!r.ok)return showToast(d.error,'error');hideModal();showToast(`Đã cập nhật ${d.updated} đại sứ`+(d.errors.length?`, ${d.errors.length} dòng lỗi: `+d.errors.slice(0,3).map(e=>e.error).join('; '):''),d.errors.length?'warning':'success',6000);load()}
 function setSt(s){ST=s;load()}
 (async()=>{META=await (await fetch('/api/v2/meta')).json();
  for(const [k,v] of Object.entries(META.levels)) $('f-level').insertAdjacentHTML('beforeend',`<option value="${k}">L${k} · ${v}</option>`);

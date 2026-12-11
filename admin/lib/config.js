@@ -4,6 +4,8 @@ const store = require('./store');
 const DEFAULTS = {
   // Agent Status Layer (days since last PAID order). PRD: New / Core / At-risk / Inactive / Churned.
   status: { newWindowDays: 30, atRiskDays: 30, inactiveDays: 60, churnedDays: 180 },
+  contactStaleDays: 7, // PRD: noti sau x ngày chưa đăng ký mã
+  dueSoonHours: 6, // PRD: noti trước 6h khi đơn đến hạn
   leadExpiryDays: 30,
   depositDueDays: 7,
   concentrationAlert: 0.5,

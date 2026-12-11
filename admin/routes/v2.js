@@ -21,6 +21,14 @@ pub.post('/register-agent', (req, res) => {
   try { const a = d.registerAgent(req.body || {}); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
+pub.post('/ldp-lead', (req, res) => {
+  const rec = hits.get('l' + req.ip) || { n: 0, t: Date.now() };
+  if (Date.now() - rec.t > 3600000) { rec.n = 0; rec.t = Date.now(); }
+  if (++rec.n > 30) return res.status(429).json({ error: 'Thử lại sau' });
+  hits.set('l' + req.ip, rec);
+  try { const c = d.createContact({ ...(req.body || {}), source: 'ldp' }); res.status(201).json({ ok: true, duplicate: !!c.duplicate_of }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
 pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS }));
 
 /* Authenticated admin API */
@@ -69,6 +77,27 @@ api.get('/export/agents.csv', can('agents'), (_req, res) => {
   csv(res, 'thanh-vien', d.toCSV(items, [['code', 'Mã'], ['name', 'Họ tên'], ['phone', 'SĐT'], ['email', 'Email'], ['province', 'Tỉnh/Thành'], ['model', 'Mô hình'], [(a) => 'L' + a.level + ' ' + cfg.LEVELS[a.level], 'Level'], [(a) => d.STATUS_LABEL[a.status_layer] || '', 'Status Layer'], ['registered_at', 'Ngày đăng ký'], ['last_paid_at', 'Đơn gần nhất']]));
 });
 
+api.get('/contacts', can('agents'), wrap((req) => {
+  let list = store.read('contacts'); const q = req.query; const ag = Object.fromEntries(store.read('agents').map((a) => [a.id, a]));
+  if (q.level !== undefined && q.level !== '') list = list.filter((c) => c.level === +q.level);
+  if (q.dup === '1') list = list.filter((c) => c.duplicate_of);
+  if (q.q) { const t = q.q.toLowerCase(); list = list.filter((c) => [c.name, c.phone, c.email].some((v) => String(v || '').toLowerCase().includes(t))); }
+  return { total: list.length, items: list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((c) => ({ ...c, upline_name: ag[c.upline_id]?.name || null })) };
+}));
+api.post('/contacts', can('agents'), wrap((req, res) => { res.status(201); return d.createContact({ ...req.body, source: req.body.source || 'manual' }); }));
+api.patch('/contacts/:id', can('agents'), wrap((req) => d.setContactLevel(req.params.id, req.body.level, 'Admin cập nhật')));
+api.post('/jobs/run', can('all'), wrap(() => d.runJobs()));
+api.get('/dashboard/new-agents', can('agents'), wrap(() => d.newAgentDashboard()));
+api.get('/reports/revenue-by-group', can('orders'), wrap((req) => d.revenueByGroup(req.query)));
+api.post('/agents/batch-level', can('agents'), wrap((req) => d.batchLevel(req.body.csv, req.admin.username)));
+api.get('/library', wrap(() => store.read('library')));
+api.post('/library/:kind', can('content'), wrap((req, res) => {
+  const lib = store.read('library'); const k = req.params.kind;
+  if (!['scripts', 'slides'].includes(k)) { const e = new Error('Loại không hợp lệ'); e.status = 400; throw e; }
+  if (!req.body.title) { const e = new Error('Cần tiêu đề'); e.status = 400; throw e; }
+  const item = { id: store.uid(k.slice(0, 2)), ...req.body, created_at: new Date().toISOString() }; lib[k].push(item); store.write('library', lib); res.status(201); return item;
+}));
+api.delete('/library/:kind/:id', can('content'), wrap((req) => { const lib = store.read('library'); lib[req.params.kind] = (lib[req.params.kind] || []).filter((x) => x.id !== req.params.id); store.write('library', lib); return { ok: true }; }));
 api.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.admin.id).slice(-50).reverse()));
 // Catalog admin: import biến thể (CSV: line_id,name,price,sessions) và cập nhật bảng hệ số kỳ mới
 api.post('/catalog/import', can('all'), wrap((req) => {

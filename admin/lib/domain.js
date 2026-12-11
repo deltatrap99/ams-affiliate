@@ -90,6 +90,9 @@ function registerAgent(input) {
   setLevel(agent, 4, 'Đăng ký mã thành công');
   agents.push(agent);
   store.write('agents', agents);
+  const contacts = store.read('contacts');
+  const ct = contacts.find((x) => !x.agent_id && (x.phone === phone || x.email === email));
+  if (ct) { ct.agent_id = agent.id; ct.level = 4; ct.history.push({ level: 4, at: now, reason: 'Đăng ký mã' }); store.write('contacts', contacts); if (!agent.upline_id && ct.upline_id) { agent.upline_id = ct.upline_id; store.write('agents', agents); } }
   notify({ to: agent.id, channel: ['app', 'email'], type: 'welcome', title: 'Chào mừng bạn đến AMS', body: `Mã đại sứ của bạn là ${code}. Link giới thiệu đã hoạt động: ${agent.affiliate_link}`, link: '/agent/home' });
   if (upline) notify({ to: upline.id, channel: ['app', 'email'], type: 'downline_joined', title: 'Đại sứ mới gia nhập đội của bạn', body: `${agent.name} (${code}) vừa đăng ký.` });
   for (const id of agentDevUsers()) notify({ to: id, type: 'new_agent', title: 'Agent mới (L4)', body: `${agent.name} - ${agent.province} - ${code}` });
@@ -170,6 +173,110 @@ function afterPaid(order) {
   if (changed) store.write('agents', agents);
 }
 
+/* ---------- Kho Contact Tuyển dụng (L0-L3 trước khi đăng ký mã) ---------- */
+const normPhone = (p) => String(p || '').replace(/\D/g, '').replace(/^84/, '0');
+function createContact(input) {
+  const bad = (m) => { const e = new Error(m); e.status = 400; return e; };
+  if (!String(input.name || '').trim()) throw bad('Vui lòng nhập họ tên');
+  const phone = normPhone(input.phone);
+  const email = String(input.email || '').trim().toLowerCase();
+  if (phone.length < 9 && !email) throw bad('Cần SĐT hoặc email');
+  const contacts = store.read('contacts');
+  const agents = store.read('agents');
+  const dupContact = contacts.find((x) => (phone && x.phone === phone) || (email && x.email === email));
+  const dupAgent = agents.find((a) => (phone && normPhone(a.phone) === phone) || (email && a.email === email));
+  const upline = input.upline_code ? agents.find((a) => a.code.toLowerCase() === String(input.upline_code).trim().toLowerCase()) : null;
+  const now = new Date().toISOString();
+  const c = {
+    id: store.uid('ct'), name: input.name.trim(), phone, email, source: input.source || 'manual', upline_id: upline ? upline.id : null,
+    level: 0, created_at: now, agent_id: null, history: [{ level: 0, at: now, reason: 'Điền landing page tuyển dụng' }],
+    duplicate_of: dupAgent ? { type: 'agent', id: dupAgent.id, name: dupAgent.name } : dupContact ? { type: 'contact', id: dupContact.id, name: dupContact.name } : null,
+  };
+  contacts.push(c); store.write('contacts', contacts);
+  if (!c.duplicate_of && upline) notify({ to: upline.id, channel: ['app'], type: 'new_lead_l0', title: 'Có contact tuyển dụng mới', body: `${c.name} vừa điền landing page tuyển dụng qua link của bạn.` });
+  return c;
+}
+function setContactLevel(id, level, reason = 'Cập nhật') {
+  const contacts = store.read('contacts'); const c = contacts.find((x) => x.id === id);
+  if (!c) { const e = new Error('Không tìm thấy contact'); e.status = 404; throw e; }
+  level = +level; if (!(level >= 0 && level <= 3)) { const e = new Error('Contact chỉ ở L0-L3'); e.status = 400; throw e; }
+  c.level = level; c.history.push({ level, at: new Date().toISOString(), reason }); store.write('contacts', contacts); return c;
+}
+
+/* ---------- Scheduled jobs (idempotent; gọi định kỳ + thủ công) ---------- */
+function runJobs(now = new Date()) {
+  const s = cfg.settings(); const out = { dueSoon: 0, staleContacts: 0 };
+  const orders = store.read('orders'); let oc = false;
+  for (const o of orders) {
+    if (o.status === 'deposited' && o.due_at && !o.due_notified && new Date(o.due_at) - now <= s.dueSoonHours * 3600000) {
+      o.due_notified = true; oc = true; out.dueSoon++;
+      notify({ to: o.agent_id, channel: ['app'], type: 'order_due', title: `Đơn ${o.id} sắp đến hạn thanh toán`, body: `${o.customer.name}: còn lại ${(o.amount - o.deposit_amount).toLocaleString('vi-VN')}đ.`, link: '/orders/' + o.id });
+    }
+  }
+  if (oc) store.write('orders', orders);
+  const contacts = store.read('contacts'); let cc = false;
+  for (const c of contacts) {
+    if (!c.agent_id && !c.stale_notified && !c.duplicate_of && daysBetween(c.created_at, now) >= s.contactStaleDays) {
+      c.stale_notified = true; cc = true; out.staleContacts++;
+      if (c.upline_id) notify({ to: c.upline_id, channel: ['app'], type: 'contact_stale', title: 'Contact chưa đăng ký mã', body: `${c.name} đã ${s.contactStaleDays} ngày chưa đăng ký mã. Hãy liên hệ lại.` });
+    }
+  }
+  if (cc) store.write('contacts', contacts);
+  return out;
+}
+
+/* ---------- Dashboard New Agent + KPI phát triển đối tác ---------- */
+function newAgentDashboard(now = new Date()) {
+  const orders = store.read('orders'); const agents = withStatus(store.read('agents'), orders, now);
+  const contacts = store.read('contacts');
+  const firstPaid = {};
+  for (const o of orders) if (o.status === 'paid' && (!firstPaid[o.agent_id] || o.paid_at < firstPaid[o.agent_id])) firstPaid[o.agent_id] = o.paid_at;
+  const l4At = (a) => (a.level_history.find((h) => h.level === 4) || {}).at || a.registered_at;
+  const rows = agents.filter((a) => !a.legacy && a.level >= 4 && daysBetween(l4At(a), now) <= 90).map((a) => ({
+    id: a.id, code: a.code, name: a.name, province: a.province, level: a.level, level_name: cfg.LEVELS[a.level], status_layer: a.status_layer,
+    support_id: a.support_id, days_since_l4: daysBetween(l4At(a), now), days_to_active: firstPaid[a.id] ? daysBetween(l4At(a), firstPaid[a.id]) : null, link_active: a.link_active,
+  })).sort((a, b) => a.days_since_l4 - b.days_since_l4);
+  const cohort = rows.filter((r) => r.days_since_l4 >= 30);
+  const active30 = cohort.filter((r) => r.days_to_active != null && r.days_to_active <= 30).length;
+  const tta = rows.filter((r) => r.days_to_active != null).map((r) => r.days_to_active);
+  const l0 = contacts.length, l4 = contacts.filter((c) => c.agent_id).length;
+  return {
+    kpi: {
+      new_agents_90d: rows.length, pct_active_30d: cohort.length ? Math.round((active30 / cohort.length) * 1000) / 10 : null,
+      avg_time_to_active_days: tta.length ? Math.round((tta.reduce((a, b) => a + b, 0) / tta.length) * 10) / 10 : null,
+      recruit_conversion_l0_l4: l0 ? Math.round((l4 / l0) * 1000) / 10 : null, contacts_total: l0,
+    },
+    rows,
+  };
+}
+
+/* ---------- Doanh thu / học viên theo nhóm sản phẩm ---------- */
+function revenueByGroup(q = {}) {
+  const list = store.read('orders').filter((o) => o.status === 'paid' && (!q.from || o.paid_at.slice(0, 10) >= q.from) && (!q.to || o.paid_at.slice(0, 10) <= q.to));
+  const g = {};
+  for (const o of list) {
+    const k = o.product_group + '|' + (o.product_kind || 'live');
+    const r = (g[k] = g[k] || { group: o.product_group, kind: o.product_kind || 'live', orders: 0, students: new Set(), revenue: 0, commission: 0 });
+    r.orders++; r.students.add(o.customer.phone || o.customer.email); r.revenue += o.amount; r.commission += o.commission_estimated || 0;
+  }
+  const rows = Object.values(g).map((r) => ({ ...r, students: r.students.size }));
+  return { rows, total: rows.reduce((a, r) => ({ orders: a.orders + r.orders, revenue: a.revenue + r.revenue, commission: a.commission + r.commission }), { orders: 0, revenue: 0, commission: 0 }) };
+}
+
+/* ---------- Cập nhật cấp bậc theo batch (CSV: code,level) ---------- */
+function batchLevel(csv, actor) {
+  const agents = store.read('agents'); const res = { updated: 0, errors: [] };
+  String(csv || '').split(/\r?\n/).forEach((line, i) => {
+    const [code, lv] = line.split(',').map((x) => (x || '').trim()); if (!code || /^code$/i.test(code)) return;
+    const a = agents.find((x) => x.code.toLowerCase() === code.toLowerCase()); const l = +lv;
+    if (!a) return res.errors.push({ line: i + 1, error: `Không thấy mã ${code}` });
+    if (!Number.isInteger(l) || l < 0 || l > 9) return res.errors.push({ line: i + 1, error: `Level không hợp lệ: ${lv}` });
+    if (a.level === l) return;
+    a.level = l; a.level_history = [...(a.level_history || []), { level: l, at: new Date().toISOString(), reason: 'Cập nhật batch bởi ' + (actor || 'admin') }]; res.updated++;
+  });
+  store.write('agents', agents); return res;
+}
+
 /* ---------- Order list / filters ---------- */
 function listOrders(q = {}, scopeAgentId) {
   let list = store.read('orders');
@@ -195,4 +302,4 @@ function toCSV(rows, cols) {
   return '﻿' + [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map((c) => esc(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))].join('\n');
 }
 
-module.exports = { commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+module.exports = { createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
