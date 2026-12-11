@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "demo": "node scripts/seed-demo.js && node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

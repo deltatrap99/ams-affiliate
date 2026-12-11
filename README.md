@@ -83,3 +83,18 @@ npx serve .
 ## 📝 License
 
 MIT License
+
+
+## Chạy thử trên máy (AMS 2.0)
+
+```bash
+git pull
+cd admin
+npm install
+npm run demo   # tạo dữ liệu mẫu rồi chạy server tại http://localhost:3000
+```
+
+- Cổng đại sứ (mobile): http://localhost:3000/agent.html — đăng nhập `GE-10021` / `demo12345`
+- Admin: http://localhost:3000/admin/ (tài khoản admin hiện có)
+- Chỉ chạy server, không dữ liệu mẫu: `npm start`. Chạy test: `npm test`.
+- Muốn đổi dữ liệu mẫu: xoá các file sinh ra trong `admin/data/` (agents, orders, contacts... đã được git bỏ qua) rồi chạy lại `npm run demo`.
