@@ -11,6 +11,7 @@ const LINES = [
   ['icc-sw-teens', G.ICC, 'General English', 'SpeakWell For Teens', 'Live Class', 0.74, 20],
   ['icc-easy-pass', G.ICC, 'General English', 'Easy PASS', 'Live Class', 1.0, 27],
   ['icc-easy-speak', G.ICC, 'General English', 'Easy SPEAK for Adults', 'Live Class', 0.74, 20],
+  ['icc-narra', G.ICC, 'Narra', 'Narra', 'Self-learn', null, null],
   ['icc-milo', G.ICC, 'General English', 'English Adventure Milo', 'Self-learn', 1.0, 27],
   ['icc-public-speaking', G.ICC, 'General English', 'Public Speaking', 'Self-learn', 1.0, 27],
   ['hmo-mass-self', G.HMO, 'Tutoring Mass (Topclass)', 'Học chủ động, Phòng luyện', 'Self-learn', 1.0, 27],
@@ -38,10 +39,23 @@ const VARIANTS = [
   ...HERO('vn', '1:1 GV Việt Nam', 218000), ...HERO('ph', '1:1 GV Philippines', 260000),
 ].map(([id, name, price, sessions]) => ({ id, line_id: id.startsWith('gr') ? 'icc-sw-getready' : 'icc-sw-hero', name, price, sessions }));
 
+// Sản phẩm (nhóm dòng SP) hiển thị theo từng thương hiệu. Mark chốt 9 sản phẩm; Milo, Public Speaking, HSK và FUNiX liên kết
+// chưa có trong danh sách của Mark nên tạm xếp vào sản phẩm gần nhất (giả định, chờ xác nhận).
+const FAMILY = {
+  'icc-easy-ielts': 'Easy IELTS', 'icc-ielts-assess': 'Easy IELTS', 'icc-ielts-video': 'Easy IELTS',
+  'icc-sw-getready': 'SpeakWell', 'icc-sw-hero': 'SpeakWell', 'icc-sw-teens': 'SpeakWell', 'icc-milo': 'SpeakWell', 'icc-public-speaking': 'SpeakWell',
+  'icc-easy-pass': 'Easy PASS', 'icc-easy-speak': 'Easy SPEAK', 'icc-narra': 'Narra',
+  'hmo-mass-self': 'Tutoring', 'hmo-mass-live': 'Tutoring', 'hmo-tutor-culture': 'Tutoring', 'hmo-tutor-language': 'Tutoring', 'hmo-tutor-coding': 'Tutoring', 'hmo-testprep': 'Test Prep',
+  'fnx-mentor': 'FUNiX Mentor', 'fnx-hsk': 'FUNiX Mentor', 'fnx-vocational': 'FUNiX Vocational', 'fnx-lienket': 'FUNiX Vocational',
+};
+// Thứ tự hiển thị: [thương hiệu, [sản phẩm...]]
+const FAMILIES = [[G.ICC, ['SpeakWell', 'Easy IELTS', 'Easy PASS', 'Easy SPEAK', 'Narra']], [G.HMO, ['Test Prep', 'Tutoring']], [G.FNX, ['FUNiX Vocational', 'FUNiX Mentor']]];
+const familyOf = (lineId) => FAMILY[lineId] || null;
+
 const TABLE = {
   period: '2026-12', applies_to: 'edu_ambassador', base_rate: 27,
   note: 'Hệ số sản phẩm bán mới tháng 12/2026 - áp dụng Đại sứ Giáo dục. Tổng % hoa hồng = 27% x hệ số (làm tròn theo bảng).',
   lines: Object.fromEntries(LINES.map((l) => [l[0], { coef: l[5], total_rate: l[6] }])),
 };
 const lineObjs = () => LINES.map(([id, group, category, name, form]) => ({ id, group, category, name, form, active: true }));
-module.exports = { lineObjs, VARIANTS, TABLE };
+module.exports = { lineObjs, VARIANTS, TABLE, FAMILY, FAMILIES, familyOf };

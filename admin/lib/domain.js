@@ -1,6 +1,7 @@
 const store = require('./store');
 const cfg = require('./config');
 const { hashPassword } = require('./auth');
+const catalogSeed = require('./catalog-seed');
 
 const DAY = 86400000;
 const daysBetween = (a, b) => Math.floor((new Date(b) - new Date(a)) / DAY);
@@ -132,7 +133,7 @@ function createOrder(input, actor) {
     client_ref: ref,
     id: 'DH' + String(10000 + orders.length + 1), agent_id: agent.id, agent_code: agent.code,
     customer: { name: c.name.trim(), phone: String(c.phone).replace(/\s/g, ''), email: (c.email || '').trim() },
-    product_id: product.id, product_name: product.name, product_group: product.group, product_kind: product.kind, line_id: line.id, line_name: line.name,
+    product_id: product.id, product_name: product.name, product_group: product.group, product_kind: product.kind, line_id: line.id, line_name: line.name, family: catalogSeed.familyOf(line.id),
     order_type: type, amount, deposit_amount: deposit, paid_amount: type === 'full' ? amount : deposit,
     status: type === 'full' ? 'paid' : 'deposited', voucher: (input.voucher || '').trim() || null,
     created_at: now, approved_at: null, paid_at: type === 'full' ? now : null,
@@ -143,6 +144,7 @@ function createOrder(input, actor) {
   order.commission_estimated = cm.amount; order.commission_rate = cm.rate; order.commission_coef = cm.coef; order.commission_period = cm.period; order.commission_note = cm.note;
   orders.push(order);
   store.write('orders', orders);
+  linkProspectPurchase(order);
   if (order.status === 'paid') afterPaid(order);
   return order;
 }
@@ -208,6 +210,79 @@ function setContactLevel(id, level, reason = 'Cập nhật') {
   if (!c) { const e = new Error('Không tìm thấy contact'); e.status = 404; throw e; }
   level = +level; if (!(level >= 0 && level <= 3)) { const e = new Error('Contact chỉ ở L0-L3'); e.status = 400; throw e; }
   c.level = level; c.history.push({ level, at: new Date().toISOString(), reason }); store.write('contacts', contacts); return c;
+}
+
+
+/* ---------- Khách hàng tiềm năng (Kho Contact Tuyển sinh): L0 từ landing page, testsite, CRM; L5 hoàn thành học thử hoặc đánh giá năng lực ---------- */
+const PROSPECT_SOURCES = { landing: 'Landing page', testsite: 'Testsite', crm: 'CRM', manual: 'Nhập tay' };
+function createProspect(input, actor) {
+  const bad = (m) => { const e = new Error(m); e.status = 400; return e; };
+  if (!String(input.name || '').trim()) throw bad('Vui lòng nhập họ tên');
+  const phone = normPhone(input.phone); const email = String(input.email || '').trim().toLowerCase();
+  if (phone.length < 9 && !email) throw bad('Cần SĐT hoặc email');
+  const family = String(input.family || '').trim();
+  const fam = catalogSeed.FAMILIES.find(([, l]) => l.includes(family));
+  if (!fam) throw bad('Sản phẩm không hợp lệ');
+  const agents = store.read('agents');
+  const owner = input.agent_code ? agents.find((a) => a.code.toLowerCase() === String(input.agent_code).trim().toLowerCase()) : agents.find((a) => a.id === input.agent_id);
+  const list = store.read('prospects');
+  const dup = list.find((x) => x.family === family && ((phone && x.phone === phone) || (email && x.email === email)));
+  const now = new Date().toISOString();
+  const source = PROSPECT_SOURCES[input.source] ? input.source : 'manual';
+  const p = { id: store.uid('pr'), name: input.name.trim(), phone, email, brand: fam[0], family, source, agent_id: owner ? owner.id : null, level: 0, created_at: now,
+    history: [{ level: 0, at: now, reason: PROSPECT_SOURCES[source] }], duplicate_of: dup ? dup.id : null, created_by: actor || null };
+  list.push(p); store.write('prospects', list);
+  if (owner && !dup) notify({ to: owner.id, channel: ['app'], type: 'new_prospect', title: 'Có khách hàng tiềm năng mới', body: `${p.name} vừa đăng ký ${family} qua ${PROSPECT_SOURCES[source]}.` });
+  return p;
+}
+function setProspectLevel(id, level, reason = 'Cập nhật', ownerId = null) {
+  const list = store.read('prospects'); const p = list.find((x) => x.id === id && (!ownerId || x.agent_id === ownerId));
+  if (!p) { const e = new Error('Không tìm thấy khách hàng'); e.status = 404; throw e; }
+  level = +level; if (!(level >= 0 && level <= 5)) { const e = new Error('Chỉ cập nhật thủ công từ L0 đến L5'); e.status = 400; throw e; }
+  p.level = level; p.history.push({ level, at: new Date().toISOString(), reason }); store.write('prospects', list); return p;
+}
+// Khi đại sứ tạo đơn cho đúng khách hàng tiềm năng (cùng SĐT, cùng sản phẩm) thì khách lên L6 Đã mua.
+function linkProspectPurchase(order) {
+  const list = store.read('prospects'); const ph = normPhone(order.customer.phone); const fam = order.family;
+  const p = list.find((x) => x.agent_id === order.agent_id && x.phone === ph && x.family === fam && x.level < 6);
+  if (!p) return;
+  p.level = 6; p.history.push({ level: 6, at: new Date().toISOString(), reason: 'Đã có đơn ' + order.id }); store.write('prospects', list);
+}
+const descendantsOf = (agents, id) => {
+  const kids = {}; for (const a of agents) if (a.upline_id) (kids[a.upline_id] = kids[a.upline_id] || []).push(a);
+  const out = []; const seen = new Set([id]); const q = [id];
+  while (q.length) for (const k of kids[q.shift()] || []) if (!seen.has(k.id)) { seen.add(k.id); out.push(k); q.push(k.id); }
+  return out;
+};
+function prospectStats(list, ym) {
+  const rows = catalogSeed.FAMILIES.flatMap(([brand, fams]) => fams.map((family) => ({ brand: cfg.PRODUCT_GROUPS[brand], group: brand, family, l0: 0, l5: 0 })));
+  const by = Object.fromEntries(rows.map((r) => [r.family, r]));
+  let l0 = 0, l5 = 0;
+  for (const p of list) {
+    const r = by[p.family]; if (!r || p.duplicate_of) continue;
+    if (vnMonth(p.created_at) === ym) { r.l0++; l0++; }
+    if (p.history.some((h) => h.level >= 5 && vnMonth(h.at) === ym)) { r.l5++; l5++; }
+  }
+  return { l0, l5, cr: l0 ? Math.round((l5 / l0) * 1000) / 10 : null, rows };
+}
+function agentReports(agentId, now = new Date()) {
+  const agents = store.read('agents'); const orders = store.read('orders'); const ym = vnMonth(now.toISOString());
+  const tree = withStatus(descendantsOf(agents, agentId), orders, now);
+  const ids = new Set([agentId, ...tree.map((a) => a.id)]);
+  const prospects = store.read('prospects');
+  const rev = (set) => orders.filter((o) => set.has(o.agent_id) && o.status === 'paid' && o.paid_at && vnMonth(o.paid_at) === ym).reduce((x, o) => x + o.amount, 0);
+  const teamIds = new Set(tree.map((a) => a.id));
+  const active = tree.filter((a) => a.status_layer === 'core');
+  return {
+    month: ym,
+    prospects: { me: prospectStats(prospects.filter((p) => p.agent_id === agentId), ym), team: prospectStats(prospects.filter((p) => ids.has(p.agent_id)), ym) },
+    network: {
+      total: tree.length, direct: tree.filter((a) => a.upline_id === agentId).length,
+      new_this_month: tree.filter((a) => vnMonth(a.registered_at) === ym).length, active: active.length,
+      active_rate: tree.length ? Math.round((active.length / tree.length) * 100) : 0,
+      personal_revenue: rev(new Set([agentId])), team_revenue: rev(teamIds),
+    },
+  };
 }
 
 /* ---------- Scheduled jobs (idempotent; gọi định kỳ + thủ công) ---------- */
@@ -307,12 +382,14 @@ function listOrders(q = {}, scopeAgentId) {
   if (q.voucher) list = list.filter((o) => has(o.voucher, q.voucher));
   if (q.agent_code) list = list.filter((o) => has(o.agent_code, q.agent_code));
   if (q.product_group) list = list.filter((o) => o.product_group === q.product_group);
+  if (q.family) list = list.filter((o) => (o.family || catalogSeed.familyOf(o.line_id)) === q.family);
   if (q.from) list = list.filter((o) => o.created_at.slice(0, 10) >= q.from);
   if (q.to) list = list.filter((o) => o.created_at.slice(0, 10) <= q.to);
   list.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const total = list.length;
   const page = Math.max(1, +q.page || 1), size = Math.min(200, +q.size || 50);
-  return { total, page, size, revenue: list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.amount, 0), items: list.slice((page - 1) * size, page * size) };
+  const view = (o) => ({ ...o, brand: cfg.PRODUCT_GROUPS[o.product_group] || o.product_group, family: o.family || catalogSeed.familyOf(o.line_id) || o.line_name });
+  return { total, page, size, revenue: list.filter((o) => o.status === 'paid').reduce((s, o) => s + o.amount, 0), items: list.slice((page - 1) * size, page * size).map(view) };
 }
 
 /* ---------- CSV export ---------- */
@@ -358,7 +435,7 @@ function agentToday(agentId, now = new Date()) {
   return {
     me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, must_change_password: !!me.must_change_password },
     month: { key: ym, ...st, pending_commission: pending.reduce((a, o) => a + (commissionFor(o.amount, o.line_id, o.created_at).amount || 0), 0), pending_orders: pending.length, prev_commission: prev.commission, change_pct: prev.commission ? Math.round(((st.commission - prev.commission) / prev.commission) * 100) : null },
-    trend,
+    trend, reports: agentReports(agentId, now),
     goal: { target: goal, achieved: st.commission, pct: goal ? Math.min(100, Math.round((st.commission / goal) * 100)) : 0, remaining: Math.max(0, goal - st.commission) },
     actions: { deposits_due: dueList, leads: leads.slice(0, 8), leads_total: leads.length },
     team: { size: downline.length, active: dst.filter((x) => x.status_layer === 'core' || x.status_layer === 'new').length, at_risk: dst.filter((x) => x.status_layer === 'at_risk').length, month_revenue: teamRevenue },
@@ -493,4 +570,4 @@ function broadcast(input, actor, now = new Date()) {
   log.push(rec); store.write('broadcasts', log); return rec;
 }
 
-module.exports = { notifyMany, orgTree, funnelReport, leaderboard, segmentAgents, broadcast, publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+module.exports = { createProspect, setProspectLevel, agentReports, PROSPECT_SOURCES, notifyMany, orgTree, funnelReport, leaderboard, segmentAgents, broadcast, publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };

@@ -45,18 +45,12 @@
 
 ```
 AMS-Affiliate/
-├── index.html          # Dashboard - Tổng quan
-├── campaigns.html      # Chiến dịch listing
-├── leads.html          # Lead & Đơn hàng
-├── resources.html      # Tài nguyên nội dung
-├── campaign-detail.html # Chi tiết chiến dịch
-├── style.css           # Base design system
-├── campaigns.css       # Campaign page styles
-├── leads.css           # Lead page styles
-├── resources.css       # Resources page styles
-├── detail.css          # Detail page styles
-├── app.js              # Interactive logic
-└── README.md
+├── agent.html / agent.css / agent.js   # Cổng Đại sứ (PWA, một giao diện cho máy tính và điện thoại)
+├── register-agent.html                 # Form đăng ký đại sứ
+├── sw.js, manifest.json, icon-*.png    # PWA và icon
+├── ge-wordmark.png, ge-logo-full.png   # Logo Galaxy Education
+├── *.html còn lại                      # Trang cũ, chỉ chuyển hướng vào agent.html
+└── admin/                              # CMS (Express) và API
 ```
 
 ## 🚀 Getting Started

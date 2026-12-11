@@ -82,10 +82,11 @@ router.post('/orders/:id/complete-deposit', wrap((req) => {
   return d.completeDeposit(o.id, req.body);
 }));
 router.get('/catalog', wrap(() => {
-  const cat = store.read('catalog'); const now = new Date().toISOString();
+  const cat = store.read('catalog'); const now = new Date().toISOString(); const cs = require('../lib/catalog-seed');
   return {
     groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null,
-    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, rate: d.commissionFor(100, l.id, now).rate, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
+    families: cs.FAMILIES.map(([group, list]) => ({ group, brand: cfg.PRODUCT_GROUPS[group], products: list })),
+    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, family: cs.familyOf(l.id), rate: d.commissionFor(100, l.id, now).rate, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
   };
 }));
 
@@ -107,6 +108,19 @@ router.patch('/contacts/:id', wrap((req) => {
   if (!c) throw err(404, 'Không tìm thấy contact');
   d.setContactLevel(c.id, req.body && req.body.level, 'Đại sứ cập nhật'); return { ok: true };
 }));
+
+// Khách hàng tiềm năng (L0 đến L6) của chính mình
+router.get('/prospects', wrap((req) => {
+  const items = store.read('prospects').filter((p) => p.agent_id === req.agent.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((p) => ({ id: p.id, name: p.name, phone: p.phone, email: p.email, brand: cfg.PRODUCT_GROUPS[p.brand], family: p.family, source: d.PROSPECT_SOURCES[p.source] || p.source, level: p.level, level_name: cfg.CUSTOMER_LEVELS[p.level], duplicate: !!p.duplicate_of, created_at: p.created_at }));
+  return { total: items.length, levels: cfg.CUSTOMER_LEVELS, items };
+}));
+router.post('/prospects', wrap((req, res) => { res.status(201); const p = d.createProspect({ ...(req.body || {}), agent_id: req.agent.id, source: 'manual' }, req.agent.id); return { id: p.id, duplicate: !!p.duplicate_of }; }));
+router.patch('/prospects/:id', wrap((req) => { d.setProspectLevel(req.params.id, req.body && req.body.level, 'Đại sứ cập nhật', req.agent.id); return { ok: true }; }));
+
+// Chiến dịch và tài nguyên nội dung (do admin quản lý trong CMS)
+router.get('/campaigns', wrap(() => store.read('campaigns', []).filter((c) => c.status !== 'draft').map(({ kpis, ...c }) => c)));
+router.get('/contents', wrap(() => store.read('contents', []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))));
 
 // Thông báo
 router.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.agent.id).slice(-100).reverse()));

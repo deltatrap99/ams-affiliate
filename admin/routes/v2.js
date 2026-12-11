@@ -34,6 +34,14 @@ pub.post('/ldp-lead', (req, res) => {
   try { const c = d.createContact({ ...(req.body || {}), source: 'ldp' }); res.status(201).json({ ok: true, duplicate: !!c.duplicate_of }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
+pub.post('/prospect', (req, res) => {
+  const rec = hits.get('p' + req.ip) || { n: 0, t: Date.now() };
+  if (Date.now() - rec.t > 3600000) { rec.n = 0; rec.t = Date.now(); }
+  if (++rec.n > 60) return res.status(429).json({ error: 'Thử lại sau' });
+  hits.set('p' + req.ip, rec);
+  try { const b = req.body || {}; const p = d.createProspect({ ...b, source: b.source === 'testsite' ? 'testsite' : 'landing' }); res.status(201).json({ ok: true, duplicate: !!p.duplicate_of }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
 pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS }));
 
 /* Authenticated admin API */
@@ -99,6 +107,10 @@ api.get('/contacts', can('agents'), wrap((req) => {
   return { total: list.length, items: list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((c) => ({ ...c, upline_name: ag[c.upline_id]?.name || null })) };
 }));
 api.post('/contacts', can('agents'), wrap((req, res) => { res.status(201); return d.createContact({ ...req.body, source: req.body.source || 'manual' }); }));
+// Khách hàng tiềm năng (Kho Contact Tuyển sinh): nhập từ LDP, testsite, CRM
+api.get('/prospects', can('agents', 'orders'), wrap((req) => { const f = req.query.family; return store.read('prospects').filter((p) => !f || p.family === f).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 500); }));
+api.post('/prospects', can('agents'), wrap((req, res) => { res.status(201); return d.createProspect(req.body || {}, req.admin && req.admin.id); }));
+api.patch('/prospects/:id', can('agents'), wrap((req) => d.setProspectLevel(req.params.id, req.body && req.body.level, 'Admin cập nhật')));
 api.patch('/contacts/:id', can('agents'), wrap((req) => d.setContactLevel(req.params.id, req.body.level, 'Admin cập nhật')));
 api.post('/jobs/run', can('all'), wrap(() => d.runJobs()));
 api.get('/dashboard/new-agents', can('agents'), wrap(() => d.newAgentDashboard()));
