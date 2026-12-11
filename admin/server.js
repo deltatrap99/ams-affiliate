@@ -97,6 +97,24 @@ const v2 = require('./routes/v2');
 app.use('/api/public', v2.pub);
 app.use('/api/v2', requireAuth, v2.api);
 app.use('/api/agent', require('./routes/agent'));
+
+// Link giới thiệu của đại sứ: /r/<mã>?p=<sản phẩm>. Đếm lượt bấm, nhớ mã đại sứ 30 ngày (cookie), rồi chuyển tới
+// landing page của sản phẩm (đã gắn mã) hoặc trang đăng ký tư vấn. Không có sản phẩm thì về trang đăng ký tư vấn chung.
+const clickHits = new Map();
+app.get('/r/:code', (req, res) => {
+  const portal = require('./lib/portal'); const store = require('./lib/store');
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const a = store.read('agents').find((x) => x.code.toUpperCase() === code);
+  if (!a || a.link_active === false) return res.redirect(302, '/dang-ky-tu-van.html');
+  const key = String(req.query.p || '').slice(0, 60);
+  const t = key ? portal.salesTarget(a, key) : null;
+  // Chống bơm lượt: mỗi IP tối đa 1 lượt/sản phẩm/đại sứ mỗi 10 phút
+  const hk = `${req.ip}|${a.id}|${key}`; const last = clickHits.get(hk) || 0;
+  if (Date.now() - last > 600000) { clickHits.set(hk, Date.now()); if (clickHits.size > 20000) clickHits.clear(); try { portal.logClick(a, t ? t.product.key : null, { landing: t ? t.landing : false }); } catch (e) { console.error('click', e.message); } }
+  res.setHeader('Set-Cookie', `ams_ref=${encodeURIComponent(a.code)}; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.redirect(302, t ? t.url : `/dang-ky-tu-van.html?ref=${encodeURIComponent(a.code)}`);
+});
 setInterval(() => { try { require('./lib/domain').runJobs(); } catch (e) { console.error('jobs', e.message); } }, 15 * 60 * 1000).unref();
 
 // ---------------------------------------------------------------------------

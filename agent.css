@@ -402,3 +402,4 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:32%;right:32%
 .sl-r{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:12px;padding:6px 6px 6px 12px;transition:.15s}.sl-r.on{border-color:var(--pri2);background:#f8fbff}
 .sl-n{flex:1;min-width:0;display:grid;text-align:left;border:0;background:none;cursor:pointer;padding:2px 0}.sl-n b{font-size:13.5px}.sl-n small{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sl-n:hover b{color:var(--pri)}.icon-btn.sm{width:34px;height:34px;flex:none}.icon-btn.sm svg{width:16px;height:16px}
+.sl-n b{display:flex;align-items:center;gap:8px}.sl-n .ck{font-style:normal;font-weight:600;font-size:11px;color:var(--mut);background:var(--line2);border-radius:999px;padding:1px 8px}

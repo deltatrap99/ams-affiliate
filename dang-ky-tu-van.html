@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Đăng ký tư vấn — Galaxy Education</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0f172a;background:linear-gradient(180deg,#eef4ff 0,#f8fafc 360px);min-height:100vh}
+header{display:flex;align-items:center;justify-content:center;padding:22px 16px}header img{height:34px}
+main{max-width:520px;margin:0 auto;padding:0 16px 48px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:26px;box-shadow:0 10px 30px -18px rgba(15,23,42,.25)}
+h1{font-size:24px;line-height:1.25;margin:0 0 8px;letter-spacing:-.02em}p.sub{margin:0 0 18px;color:#475569;font-size:14.5px;line-height:1.55}
+.ref{display:flex;align-items:center;gap:10px;background:#f1f5ff;border:1px solid #dbe5ff;border-radius:14px;padding:10px 12px;margin:0 0 18px;font-size:13.5px;color:#334155}
+.ref .av{width:34px;height:34px;border-radius:50%;background:#2563eb;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}.f{margin-bottom:14px}
+input,select{width:100%;font:inherit;font-size:15px;padding:12px 13px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:inherit;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{outline:0;border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.14)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:480px){.row{grid-template-columns:1fr}}
+button{width:100%;font:inherit;font-weight:700;font-size:15.5px;border:0;border-radius:12px;padding:14px;background:#2563eb;color:#fff;cursor:pointer;margin-top:4px;transition:background .15s,transform .05s}
+button:hover{background:#1d4ed8}button:active{transform:translateY(1px)}button:disabled{opacity:.6;cursor:default}
+.err{color:#b91c1c;font-size:13px;min-height:18px;margin:8px 0 0}.note{font-size:12px;color:#64748b;margin:14px 0 0;line-height:1.5}
+.ok{text-align:center;padding:12px 0}.ok .ic{width:60px;height:60px;border-radius:50%;background:#dcfce7;color:#15803d;display:grid;place-items:center;margin:0 auto 14px;font-size:30px}
+</style>
+</head>
+<body>
+<header><img src="/ge-wordmark.png" alt="Galaxy Education"></header>
+<main><div class="card" id="box">
+  <h1 id="h">Đăng ký nhận tư vấn</h1>
+  <p class="sub">Để lại thông tin, chuyên viên Galaxy Education sẽ liên hệ trong 24 giờ làm việc để tư vấn lộ trình phù hợp và hẹn buổi học thử hoặc đánh giá năng lực miễn phí.</p>
+  <div class="ref" id="ref" hidden><div class="av" id="ref-av"></div><div>Người giới thiệu: <b id="ref-n"></b></div></div>
+  <form id="fm" novalidate>
+    <div class="f"><label for="p">Sản phẩm quan tâm</label><select id="p" name="family" required></select></div>
+    <div class="f"><label for="n">Họ và tên</label><input id="n" name="name" autocomplete="name" maxlength="80" required placeholder="Nguyễn Văn A"></div>
+    <div class="row"><div class="f"><label for="ph">Số điện thoại</label><input id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="09xx xxx xxx"></div>
+      <div class="f"><label for="em">Email (không bắt buộc)</label><input id="em" name="email" type="email" autocomplete="email" maxlength="120" placeholder="ban@email.com"></div></div>
+    <button id="go" type="submit">Đăng ký tư vấn</button>
+    <p class="err" id="err" role="alert"></p>
+    <p class="note">Thông tin của bạn chỉ dùng để Galaxy Education liên hệ tư vấn.</p>
+  </form>
+</div></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const cookieRef = (document.cookie.match(/(?:^|; )ams_ref=([^;]+)/) || [])[1];
+const ref = (q.get('ref') || (cookieRef ? decodeURIComponent(cookieRef) : '')).trim();
+let products = [];
+fetch('/api/public/ref-info?ref=' + encodeURIComponent(ref)).then((r) => r.json()).then((d) => {
+  products = d.products || [];
+  const groups = [...new Set(products.map((p) => p.brand))];
+  $('p').innerHTML = '<option value="">Chọn sản phẩm</option>' + groups.map((g) => `<optgroup label="${g}">${products.filter((p) => p.brand === g).map((p) => `<option value="${p.key}">${p.name}</option>`).join('')}</optgroup>`).join('');
+  const pre = products.find((p) => p.key === q.get('p'));
+  if (pre) { $('p').value = pre.key; $('h').textContent = 'Đăng ký tư vấn ' + pre.name; document.title = 'Đăng ký tư vấn ' + pre.name + ' — Galaxy Education'; }
+  if (d.agent) { $('ref').hidden = false; $('ref-n').textContent = d.agent.name + ' (' + d.agent.code + ')'; $('ref-av').textContent = d.agent.name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase(); }
+}).catch(() => { $('err').textContent = 'Không tải được danh sách sản phẩm. Vui lòng tải lại trang.'; });
+$('fm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('err').textContent = '';
+  const prod = products.find((p) => p.key === $('p').value);
+  const name = $('n').value.trim(), phone = $('ph').value.replace(/\D/g, ''), email = $('em').value.trim();
+  if (!prod) return $('err').textContent = 'Vui lòng chọn sản phẩm';
+  if (!name) return $('err').textContent = 'Vui lòng nhập họ tên';
+  if (!/^(0|84)\d{9}$/.test(phone)) return $('err').textContent = 'Số điện thoại chưa đúng (10 số, bắt đầu bằng 0)';
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return $('err').textContent = 'Email chưa đúng định dạng';
+  $('go').disabled = true; $('go').textContent = 'Đang gửi…';
+  try {
+    const r = await fetch('/api/public/prospect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email, family: prod.name, agent_code: ref || undefined, source: 'landing' }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Có lỗi xảy ra, vui lòng thử lại');
+    $('box').innerHTML = `<div class="ok"><div class="ic">✓</div><h1>Đã nhận thông tin</h1><p class="sub">Cảm ơn ${name.replace(/[<>&"]/g, '')}. Chuyên viên sẽ liên hệ bạn sớm để tư vấn ${prod.name.replace(/[<>&"]/g, '')}.</p></div>`;
+  } catch (err) { $('err').textContent = err.message; $('go').disabled = false; $('go').textContent = 'Đăng ký tư vấn'; }
+});
+</script>
+</body>
+</html>

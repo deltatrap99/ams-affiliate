@@ -43,6 +43,12 @@ pub.post('/prospect', (req, res) => {
   try { const b = req.body || {}; const p = d.createProspect({ ...b, source: b.source === 'testsite' ? 'testsite' : 'landing' }); res.status(201).json({ ok: true, duplicate: !!p.duplicate_of }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
+// Trang đăng ký tư vấn: tên đại sứ giới thiệu (chỉ họ tên và mã) và danh sách sản phẩm
+pub.get('/ref-info', (req, res) => {
+  const code = String(req.query.ref || '').trim().toUpperCase();
+  const a = code ? store.read('agents').find((x) => x.code.toUpperCase() === code && x.link_active !== false) : null;
+  res.json({ agent: a ? { code: a.code, name: a.name } : null, products: portal.SALES_PRODUCTS.map(({ key, brand, name }) => ({ key, brand, name })) });
+});
 pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS, ...portal.registerMeta() }));
 pub.get('/terms', (_req, res) => res.json(portal.termsPublic()));
 

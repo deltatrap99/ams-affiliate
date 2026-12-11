@@ -28,19 +28,33 @@ function salesConfig(s) {
   for (const p of SALES_PRODUCTS) products[p.key] = { ...SALES_DEFAULT.products[p.key], ...((c.products || {})[p.key] || {}) };
   return { ref_param: c.ref_param || SALES_DEFAULT.ref_param, utm: c.utm !== undefined ? !!c.utm : true, products };
 }
-// Link của một đại sứ cho từng sản phẩm: landing page do admin cấu hình + mã đại sứ (+ UTM).
-// Sản phẩm chưa có landing page thì dùng link giới thiệu chung kèm mã sản phẩm, để vẫn ghi nhận đúng sản phẩm.
-function agentSalesLinks(agent) {
+// Nơi link của đại sứ dẫn tới: landing page do admin cấu hình + mã đại sứ (+ UTM);
+// chưa có landing page thì về trang đăng ký tư vấn của AMS (khách để lại thông tin, gán cho đại sứ).
+function salesTarget(agent, key) {
   const c = salesConfig(store.read('portal', {}).sales_links);
+  const p = SALES_PRODUCTS.find((x) => x.key === key && c.products[x.key].visible !== false);
+  if (!p) return null;
+  const base = c.products[p.key].url;
+  if (!base) return { product: p, landing: false, url: `/dang-ky-tu-van.html?ref=${encodeURIComponent(agent.code)}&p=${p.key}` };
+  const u = new URL(base); u.searchParams.set(c.ref_param, agent.code);
+  if (c.utm) { u.searchParams.set('utm_source', 'ams'); u.searchParams.set('utm_medium', 'ambassador'); u.searchParams.set('utm_campaign', p.key); }
+  return { product: p, landing: true, url: u.toString() };
+}
+// Link của một đại sứ cho từng sản phẩm. Mọi link đi qua /r/<mã>?p=<sản phẩm> để đếm lượt bấm rồi chuyển tiếp.
+function agentSalesLinks(agent, now = new Date()) {
+  const c = salesConfig(store.read('portal', {}).sales_links);
+  const since = new Date(now.getTime() - 30 * 864e5).toISOString(); const clicks = {};
+  for (const k of store.read('link_clicks', [])) if (k.agent_id === agent.id && k.at >= since) clicks[k.product || ''] = (clicks[k.product || ''] || 0) + 1;
   return SALES_PRODUCTS.filter((p) => c.products[p.key].visible !== false).map((p) => {
-    const base = c.products[p.key].url; let url;
-    if (base) {
-      const u = new URL(base); u.searchParams.set(c.ref_param, agent.code);
-      if (c.utm) { u.searchParams.set('utm_source', 'ams'); u.searchParams.set('utm_medium', 'ambassador'); u.searchParams.set('utm_campaign', p.key); }
-      url = u.toString();
-    } else { const u = new URL(agent.affiliate_link); u.searchParams.set('p', p.key); url = u.toString(); }
-    return { key: p.key, group: p.group, brand: p.brand, name: p.name, url, landing: !!base };
+    const u = new URL(agent.affiliate_link); u.searchParams.set('p', p.key);
+    return { key: p.key, group: p.group, brand: p.brand, name: p.name, url: u.toString(), landing: !!c.products[p.key].url, clicks_30d: clicks[p.key] || 0 };
   });
+}
+// Ghi một lượt bấm link (giữ tối đa 50.000 dòng gần nhất)
+function logClick(agent, product, meta = {}) {
+  const list = store.read('link_clicks', []);
+  list.push({ id: store.uid('ck'), agent_id: agent.id, product: product || null, at: new Date().toISOString(), ...meta });
+  store.write('link_clicks', list.length > 50000 ? list.slice(-50000) : list);
 }
 function portalConfig() {
   const s = store.read('portal', {});
@@ -382,4 +396,4 @@ function registerPublic(b, ip) {
   return a;
 }
 
-module.exports = { SALES_PRODUCTS, agentSalesLinks, termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
+module.exports = { SALES_PRODUCTS, agentSalesLinks, salesTarget, logClick, termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
