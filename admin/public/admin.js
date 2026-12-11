@@ -334,3 +334,63 @@ function debounce(fn, delay = 300) {
     timer = setTimeout(() => fn(...args), delay);
   };
 }
+
+/* ============================================
+   Admin shell: shared sidebar, header user, mobile menu
+   ============================================ */
+const ADMIN_NAV = [
+  { href: 'index.html', icon: 'fa-gauge-high', label: 'Dashboard', perm: null },
+  { href: 'campaigns.html', icon: 'fa-bullhorn', label: 'Chiến dịch', perm: 'campaigns' },
+  { href: 'registrations.html', icon: 'fa-clipboard-check', label: 'Đăng ký chiến dịch', perm: 'campaigns' },
+  { href: 'leads.html', icon: 'fa-users-viewfinder', label: 'Lead & Đơn hàng', perm: 'leads' },
+  { href: 'affiliates.html', icon: 'fa-handshake', label: 'Đối tác', perm: 'affiliates' },
+  { href: 'content.html', icon: 'fa-photo-film', label: 'Nội dung', perm: 'content' },
+  { label: 'Hệ thống' },
+  { href: 'settings.html', icon: 'fa-gear', label: 'Cài đặt & Phân quyền', perm: 'root' },
+];
+
+async function initAdminShell() {
+  const sidebar = document.querySelector('.admin-sidebar');
+  const header = document.querySelector('.admin-header');
+  if (!sidebar || !header) return;
+  let me;
+  try {
+    const r = await fetch('/api/auth/me');
+    if (!r.ok) { location.href = '/admin/login.html'; return; }
+    me = await r.json();
+  } catch { return; }
+
+  const perms = me.permissions || [];
+  const can = (p) => !p || me.role === 'root' || perms.includes('all') || perms.includes(p);
+  const current = location.pathname.split('/').pop() || 'index.html';
+  const items = ADMIN_NAV.filter((i) => i.label === 'Hệ thống' ? can('root') : (i.perm === 'root' ? me.role === 'root' : can(i.perm)));
+
+  const nav = sidebar.querySelector('.sidebar-nav');
+  nav.innerHTML = items.map((i) => i.href
+    ? `<a href="${i.href}" class="sidebar-item${(current === i.href || (current === '' && i.href === 'index.html')) ? ' active' : ''}"><i class="fas ${i.icon}"></i> ${i.label}</a>`
+    : `<div class="sidebar-label">${i.label}</div>`).join('');
+
+  // Header: real user info
+  const nameEl = header.querySelector('.header-admin-name');
+  if (nameEl) nameEl.innerHTML = `${escapeHtml(me.name)} <span class="header-admin-role">${me.role === 'root' ? 'ROOT' : 'QUẢN TRỊ'}</span>`;
+  const av = header.querySelector('.admin-avatar');
+  if (av) av.textContent = me.name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
+  const lo = header.querySelector('.btn-logout');
+  if (lo) lo.onclick = adminLogout;
+
+  // Mobile menu
+  const btn = document.createElement('button');
+  btn.className = 'admin-menu-btn';
+  btn.setAttribute('aria-label', 'Mở menu');
+  btn.innerHTML = '<i class="fas fa-bars"></i>';
+  header.querySelector('.header-left').prepend(btn);
+  const overlay = document.createElement('div');
+  overlay.className = 'admin-overlay';
+  document.body.appendChild(overlay);
+  const toggle = (open) => { sidebar.classList.toggle('open', open); overlay.classList.toggle('show', open); };
+  btn.onclick = () => toggle(!sidebar.classList.contains('open'));
+  overlay.onclick = () => toggle(false);
+  nav.addEventListener('click', () => toggle(false));
+}
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+document.addEventListener('DOMContentLoaded', initAdminShell);

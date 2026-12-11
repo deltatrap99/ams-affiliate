@@ -312,3 +312,16 @@
   .ann-badge { font-size: 9px; padding: 3px 8px; }
   .ann-footer { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+
+/* ========== UX FIXES: no horizontal overflow ========== */
+@media (max-width: 768px) {
+  .lb-table-wrap { padding: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .cd-hero { flex-wrap: wrap; gap: 12px; }
+  .cd-info { flex: 1 1 0; min-width: 0; }
+  .cd-name { flex-wrap: wrap; font-size: 20px; gap: 8px; }
+  .cd-meta { flex-wrap: wrap; gap: 8px; }
+  .cd-tags { flex-wrap: wrap; }
+  .cd-actions { flex: 1 1 100%; order: 3; }
+  .dtabs { max-width: 100%; }
+  body { overflow-x: hidden; }
+}
