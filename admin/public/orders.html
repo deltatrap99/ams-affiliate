@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đơn hàng — AMS Admin</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .lead-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .lead-kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md);
+      padding: 18px 20px; text-align: center; transition: var(--tr);
+    }
+    .lead-kpi:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+    .lead-kpi-label { font-size: 11px; font-weight: 600; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+    .lead-kpi-val { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+    .lead-kpi.total .lead-kpi-val { color: var(--blue); }
+    .lead-kpi.valid .lead-kpi-val { color: var(--green-dk); }
+    .lead-kpi.rejected .lead-kpi-val { color: var(--red-dk); }
+    .lead-kpi.pending .lead-kpi-val { color: var(--yellow-dk); }
+
+    .action-btns { display: flex; gap: 4px; }
+    .lead-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lead-detail-item { padding: 10px 14px; background: var(--bg); border-radius: var(--r-sm); }
+    .lead-detail-item .label { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    .lead-detail-item .value { font-size: 13px; font-weight: 600; color: var(--txt); }
+  </style>
+
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.error('SW init failed:', err));
+      });
+    }
+  </script>
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.os-paid{background:#d1fae5;color:#065f46}.os-deposited{background:#fef3c7;color:#92400e}.os-cancelled{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;cursor:pointer;min-width:110px}
+.stat-pill b{display:block;font-size:20px}.stat-pill.on{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb22}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.row-actions{display:flex;gap:6px;justify-content:center}.mini{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Đơn hàng</span></div></div>
+  <div class="header-right">
+    <div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button>
+  </div>
+</header>
+<main class="admin-main">
+
+  <div class="page-header">
+    <div><h1 class="page-title">Đơn hàng</h1><p class="page-sub">Tạo đơn Cọc / Hoàn thiện cọc, hoa hồng tạm tính, xuất dữ liệu realtime</p></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="exportCsv()"><i class="fas fa-download"></i> Xuất CSV</button><button class="btn btn-primary" onclick="openCreate()"><i class="fas fa-plus"></i> Tạo đơn</button></div>
+  </div>
+  <div id="coef-warn" class="warn" style="display:none"></div>
+  <div class="stat-row" id="sum"></div>
+  <div class="filters" id="filters">
+    <input class="form-input" id="f-customer" placeholder="Khách (tên / SĐT / email)">
+    <input class="form-input" id="f-order_id" placeholder="Mã đơn" style="min-width:100px">
+    <select class="form-select" id="f-status"><option value="">Mọi trạng thái</option><option value="deposited">Đã cọc</option><option value="paid">Đã thanh toán</option><option value="cancelled">Đã huỷ</option></select>
+    <select class="form-select" id="f-product_group"><option value="">Mọi nhóm SP</option></select>
+    <input class="form-input" id="f-voucher" placeholder="Voucher" style="min-width:100px">
+    <input class="form-input" id="f-agent_code" placeholder="Mã đại sứ" style="min-width:110px">
+    <input class="form-input" type="date" id="f-from" title="Từ ngày"><input class="form-input" type="date" id="f-to" title="Đến ngày">
+    <button class="mini" onclick="resetFilters()">Xoá lọc</button>
+  </div>
+  <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Sản phẩm</th><th>Loại</th><th>Doanh thu</th><th>Trạng thái</th><th>Voucher</th><th>Đại sứ</th><th>Ngày tạo</th><th>Hoa hồng tạm tính</th><th></th></tr></thead>
+    <tbody id="tb"><tr><td colspan="11" class="loading-overlay"><span class="spinner"></span> Đang tải...</td></tr></tbody></table></div></div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+let META=null;
+const $=id=>document.getElementById(id);
+const OS={paid:'Đã thanh toán',deposited:'Đã cọc',cancelled:'Đã huỷ'};
+const money=n=>(n||0).toLocaleString('vi-VN')+'đ';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function qs(){const p=new URLSearchParams();for(const k of ['customer','order_id','status','product_group','voucher','agent_code','from','to']){const v=$('f-'+k).value.trim();if(v)p.set(k,v)}return p.toString()}
+async function load(){
+  const r=await fetch('/api/v2/orders?'+qs()); if(!r.ok) return; const d=await r.json();
+  $('sum').innerHTML=`<div class="stat-pill"><span>Số đơn</span><b>${d.total}</b></div><div class="stat-pill"><span>Doanh thu (đã thanh toán)</span><b>${money(d.revenue)}</b></div>`;
+  $('tb').innerHTML=d.items.length?d.items.map(o=>`<tr>
+   <td><b>${o.id}</b></td><td>${esc(o.customer.name)}<br><small>${esc(o.customer.phone)}${o.customer.email?' · '+esc(o.customer.email):''}</small></td>
+   <td>${esc(o.product_name)}<br><small>${META.groups[o.product_group]||''} · ${o.months} tháng</small></td>
+   <td>${o.order_type==='deposit'?'Cọc':'Trọn gói'}</td><td><b>${money(o.amount)}</b>${o.order_type==='deposit'?`<br><small>Cọc ${money(o.deposit_amount)}</small>`:''}</td>
+   <td><span class="chip os-${o.status}">${OS[o.status]}</span>${o.due_at&&o.status==='deposited'?`<br><small>Hạn ${new Date(o.due_at).toLocaleDateString('vi-VN')}</small>`:''}</td>
+   <td>${esc(o.voucher||'—')}</td><td>${esc(o.agent_code)}</td><td>${new Date(o.created_at).toLocaleDateString('vi-VN')}</td>
+   <td><b>${money(o.commission_estimated)}</b></td>
+   <td><div class="row-actions">${o.status==='deposited'?`<button class="mini" onclick="complete('${o.id}',${o.amount-o.deposit_amount})">Hoàn thiện cọc</button><button class="mini" onclick="cancelOrder('${o.id}')">Huỷ</button>`:''}</div></td></tr>`).join(''):'<tr><td colspan="11" class="empty-state">Không có đơn phù hợp</td></tr>';
+}
+async function complete(id,rest){ if(!confirm('Xác nhận khách đã thanh toán phần còn lại '+money(rest)+'?')) return;
+  const r=await fetch(`/api/v2/orders/${id}/complete-deposit`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); const d=await r.json(); r.ok?(showToast('Đã hoàn thiện cọc','success'),load()):showToast(d.error,'error') }
+async function cancelOrder(id){ if(!confirm('Huỷ đơn '+id+'?')) return; const r=await fetch(`/api/v2/orders/${id}/cancel`,{method:'POST'}); const d=await r.json(); r.ok?(showToast('Đã huỷ','success'),load()):showToast(d.error,'error') }
+function exportCsv(){ location.href='/api/v2/export/orders.csv?'+qs() }
+function resetFilters(){ document.querySelectorAll('#filters input,#filters select').forEach(e=>e.value=''); load() }
+function openCreate(){
+  showModal('Tạo đơn hàng',`<form id="of" class="form-grid" style="display:grid;gap:10px">
+   <div><label class="form-label">Loại đơn</label><select class="form-select" name="type" onchange="document.getElementById('dep').style.display=this.value==='deposit'?'block':'none'"><option value="full">Trọn gói</option><option value="deposit">Đơn Cọc</option></select></div>
+   <div><label class="form-label">Mã đại sứ *</label><input class="form-input" name="agent_code" required placeholder="GE-xxxxx"></div>
+   <div><label class="form-label">Sản phẩm *</label><select class="form-select" name="product_id">${META.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)}</option>`).join('')}</select></div>
+   <div id="dep" style="display:none"><label class="form-label">Tiền cọc *</label><input class="form-input" name="deposit_amount" type="number" min="1"></div>
+   <div><label class="form-label">Khách hàng *</label><input class="form-input" name="cname" required placeholder="Họ tên"></div>
+   <div style="display:flex;gap:8px"><input class="form-input" name="cphone" required placeholder="SĐT *"><input class="form-input" name="cemail" placeholder="Email"></div>
+   <div><label class="form-label">Voucher</label><input class="form-input" name="voucher"></div></form>`,
+   {footerHTML:'<button class="btn btn-outline" onclick="hideModal()">Huỷ</button><button class="btn btn-primary" onclick="submitOrder()">Tạo đơn</button>'});
+}
+async function submitOrder(){
+  const f=Object.fromEntries(new FormData($('of')));
+  const body={type:f.type,agent_code:f.agent_code.trim(),product_id:f.product_id,voucher:f.voucher,deposit_amount:f.deposit_amount,customer:{name:f.cname,phone:f.cphone,email:f.cemail}};
+  const r=await fetch('/api/v2/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json();
+  if(r.ok){hideModal();showToast('Đã tạo đơn '+d.id,'success');load()}else showToast(d.error,'error') }
+(async()=>{ META=await (await fetch('/api/v2/meta')).json();
+  for(const [k,v] of Object.entries(META.groups)) $('f-product_group').insertAdjacentHTML('beforeend',`<option value="${k}">${v}</option>`);
+  if(META.settings.commission.needsConfirmation){const w=$('coef-warn');w.style.display='block';w.textContent='Hoa hồng tạm tính đang dùng tỉ lệ '+META.settings.commission.baseRate*100+'% × hệ số tháng mặc định 1.0. Cần xác nhận bảng hệ số tháng thật (Cài đặt).'}
+  document.querySelectorAll('#filters input,#filters select').forEach(e=>e.addEventListener(e.tagName==='INPUT'&&e.type!=='date'?'input':'change',debounce(load,300)));
+  load(); })();
+</script></body></html>

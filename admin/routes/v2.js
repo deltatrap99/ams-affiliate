@@ -1,0 +1,75 @@
+const express = require('express');
+const store = require('../lib/store');
+const cfg = require('../lib/config');
+const d = require('../lib/domain');
+
+const can = (perm) => (req, res, next) => {
+  const a = req.admin;
+  if (a.role === 'root' || (a.permissions || []).includes('all') || (a.permissions || []).includes(perm)) return next();
+  res.status(403).json({ error: 'Không đủ quyền' });
+};
+const wrap = (fn) => (req, res) => { try { res.json(fn(req, res)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } };
+
+/* Public (no auth): agent registration form */
+const pub = express.Router();
+const hits = new Map();
+pub.post('/register-agent', (req, res) => {
+  const rec = hits.get(req.ip) || { n: 0, t: Date.now() };
+  if (Date.now() - rec.t > 3600000) { rec.n = 0; rec.t = Date.now(); }
+  if (++rec.n > 20) return res.status(429).json({ error: 'Thử lại sau' });
+  hits.set(req.ip, rec);
+  try { const a = d.registerAgent(req.body || {}); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS }));
+
+/* Authenticated admin API */
+const api = express.Router();
+api.get('/meta', (_req, res) => res.json({ levels: cfg.LEVELS, groups: cfg.PRODUCT_GROUPS, models: cfg.PARTNER_MODELS, statusLabels: d.STATUS_LABEL, settings: cfg.settings(), products: store.read('products') }));
+
+api.get('/agents', can('agents'), wrap((req) => {
+  const q = req.query;
+  let list = d.withStatus(store.read('agents'), store.read('orders'));
+  const idx = Object.fromEntries(list.map((a) => [a.id, a]));
+  if (q.status) list = list.filter((a) => a.status_layer === q.status);
+  if (q.level) list = list.filter((a) => a.level === +q.level);
+  if (q.model) list = list.filter((a) => a.model === q.model);
+  if (q.q) { const t = q.q.toLowerCase(); list = list.filter((a) => [a.name, a.code, a.phone, a.email].some((v) => String(v || '').toLowerCase().includes(t))); }
+  const counts = {};
+  for (const a of d.withStatus(store.read('agents'), store.read('orders'))) counts[a.status_layer] = (counts[a.status_layer] || 0) + 1;
+  return { total: list.length, counts, items: list.map((a) => ({ ...a, level_name: cfg.LEVELS[a.level], upline_name: idx[a.upline_id]?.name || null })) };
+}));
+api.post('/agents', can('agents'), wrap((req, res) => { res.status(201); return d.registerAgent(req.body || {}); }));
+api.patch('/agents/:id', can('agents'), wrap((req) => {
+  const agents = store.read('agents'); const a = agents.find((x) => x.id === req.params.id);
+  if (!a) { const e = new Error('Không tìm thấy'); e.status = 404; throw e; }
+  for (const k of ['province', 'support_id', 'model', 'link_active']) if (k in req.body) a[k] = req.body[k];
+  if ('level' in req.body) { const l = +req.body.level; if (l >= 0 && l <= 9) { a.level = l; a.level_history = [...(a.level_history || []), { level: l, at: new Date().toISOString(), reason: 'Admin cập nhật' }]; } }
+  store.write('agents', agents); return a;
+}));
+
+api.get('/orders', can('orders'), wrap((req) => d.listOrders(req.query)));
+api.post('/orders', can('orders'), wrap((req, res) => { res.status(201); return d.createOrder(req.body || {}, req.admin.id); }));
+api.post('/orders/:id/complete-deposit', can('orders'), wrap((req) => d.completeDeposit(req.params.id, req.body)));
+api.post('/orders/:id/cancel', can('orders'), wrap((req) => {
+  const orders = store.read('orders'); const o = orders.find((x) => x.id === req.params.id);
+  if (!o) { const e = new Error('Không tìm thấy đơn'); e.status = 404; throw e; }
+  if (o.status === 'paid') { const e = new Error('Đơn đã thanh toán, không thể huỷ'); e.status = 400; throw e; }
+  o.status = 'cancelled'; store.write('orders', orders); return o;
+}));
+
+// Realtime exports (CSV, UTF-8 BOM for Excel)
+const csv = (res, name, body) => { res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`); res.send(body); };
+api.get('/export/orders.csv', can('orders'), (req, res) => {
+  const r = d.listOrders({ ...req.query, page: 1, size: 100000 });
+  csv(res, 'don-hang', d.toCSV(r.items, [['id', 'Mã đơn'], [(o) => o.customer.name, 'Khách hàng'], [(o) => o.customer.phone, 'SĐT'], [(o) => o.customer.email, 'Email'], ['product_name', 'Sản phẩm'], [(o) => cfg.PRODUCT_GROUPS[o.product_group], 'Nhóm SP'], ['order_type', 'Loại đơn'], ['amount', 'Doanh thu'], ['deposit_amount', 'Tiền cọc'], ['status', 'Trạng thái'], ['voucher', 'Voucher'], ['agent_code', 'Mã đại sứ'], ['created_at', 'Ngày tạo'], ['paid_at', 'Ngày thanh toán'], ['commission_estimated', 'Hoa hồng tạm tính']]));
+});
+api.get('/export/agents.csv', can('agents'), (_req, res) => {
+  const items = d.withStatus(store.read('agents'), store.read('orders'));
+  csv(res, 'thanh-vien', d.toCSV(items, [['code', 'Mã'], ['name', 'Họ tên'], ['phone', 'SĐT'], ['email', 'Email'], ['province', 'Tỉnh/Thành'], ['model', 'Mô hình'], [(a) => 'L' + a.level + ' ' + cfg.LEVELS[a.level], 'Level'], [(a) => d.STATUS_LABEL[a.status_layer] || '', 'Status Layer'], ['registered_at', 'Ngày đăng ký'], ['last_paid_at', 'Đơn gần nhất']]));
+});
+
+api.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.admin.id).slice(-50).reverse()));
+api.put('/settings', can('all'), wrap((req) => { store.write('settings', { ...store.read('settings', {}), ...req.body }); return cfg.settings(); }));
+
+module.exports = { pub, api };

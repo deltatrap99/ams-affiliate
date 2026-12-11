@@ -102,6 +102,12 @@ app.post('/api/auth/logout', (req, res) => {
 });
 app.get('/api/auth/me', requireAuth, (req, res) => res.json(publicAdmin(req.admin)));
 
+// AMS 2.0 domain API (agents, orders, lifecycle, status layer, exports)
+require('./lib/seed').seed();
+const v2 = require('./routes/v2');
+app.use('/api/public', v2.pub);
+app.use('/api/v2', requireAuth, v2.api);
+
 // ---------------------------------------------------------------------------
 // Generic CRUD factory
 // ---------------------------------------------------------------------------
@@ -236,7 +242,7 @@ apiRouter.patch('/leads/:id/status', (req, res) => {
 
 const PUBLIC_READ = /^\/(campaigns|contents)(\/[^/]+)?$/;
 app.use('/api', (req, res, next) => {
-  if (req.path.startsWith('/auth/')) return next();
+  if (req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/v2/')) return next();
   if (req.method === 'GET' && PUBLIC_READ.test(req.path)) return next();
   return requireAuth(req, res, next);
 }, apiRouter);

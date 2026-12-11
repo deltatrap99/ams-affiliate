@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đăng ký mã Đại sứ — AMS</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#0b2a6b,#1d4ed8);min-height:100vh;display:grid;place-items:center;padding:16px}
+form,.done{background:#fff;border-radius:16px;padding:28px;width:100%;max-width:440px;display:grid;gap:12px;box-shadow:0 20px 50px #0004}
+h1{margin:0;font-size:22px;color:#0f172a}p{margin:0;color:#64748b;font-size:13px}label{font-size:12px;font-weight:600;color:#334155}
+input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-top:4px}
+button{padding:12px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer}#err{color:#dc2626;font-size:13px;min-height:16px}
+.code{font-size:26px;font-weight:800;color:#2563eb;letter-spacing:1px}.done{display:none}</style></head>
+<body>
+<form id="f"><h1>Đăng ký mã Đại sứ</h1><p>Hoàn tất để nhận mã và link giới thiệu hoạt động ngay.</p>
+<div><label>Họ và tên *</label><input name="name" required autocomplete="name"></div>
+<div><label>Số điện thoại *</label><input name="phone" type="tel" required></div>
+<div><label>Email *</label><input name="email" type="email" required></div>
+<div><label>Tỉnh/Thành phố *</label><input name="province" required list="prov"></div>
+<datalist id="prov"><option>Hà Nội</option><option>TP. Hồ Chí Minh</option><option>Đà Nẵng</option><option>Hải Phòng</option><option>Cần Thơ</option><option>Huế</option></datalist>
+<div><label>Upline (đúng Họ-Tên hoặc mã đại sứ)</label><input name="upline" placeholder="Ví dụ: Hoàng Thanh Dung hoặc GE-11198"></div>
+<div><label>Mô hình đối tác</label><select name="model" id="model"></select></div>
+<div id="err"></div><button>Đăng ký</button></form>
+<div class="done" id="done"><h1>Đăng ký thành công 🎉</h1><p>Mã đại sứ của bạn</p><div class="code" id="code"></div><p>Link giới thiệu đã hoạt động:</p><input id="link" readonly onclick="this.select()"><p>Chúng tôi đã gửi email chào mừng kèm hướng dẫn.</p></div>
+<script>
+fetch('/api/public/meta').then(r=>r.json()).then(m=>{model.innerHTML=Object.entries(m.models).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')});
+f.onsubmit=async e=>{e.preventDefault();err.textContent='';const r=await fetch('/api/public/register-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});const d=await r.json();
+if(r.ok){f.style.display='none';done.style.display='grid';code.textContent=d.code;link.value=d.affiliate_link}else err.textContent=d.error||'Có lỗi xảy ra'};
+</script></body></html>
