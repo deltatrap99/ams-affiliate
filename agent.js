@@ -8,7 +8,7 @@ const ico = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const fmt = (iso) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
-const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', busy: false };
+const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', teamTab: 'team', busy: false };
 const TABS = [['today', 'Hôm nay', 'home'], ['orders', 'Đơn hàng', 'bag'], ['team', 'Đội nhóm', 'users'], ['contacts', 'Contact', 'contact'], ['me', 'Tôi', 'user']];
 const STATUS = { new: ['New', 'p-info'], core: ['Core', 'p-ok'], at_risk: ['At-risk', 'p-warn'], inactive: ['Inactive', 'p-bad'], churned: ['Churned', 'p-mut'] };
 const ORDER_ST = { paid: ['Đã thanh toán', 'p-ok'], deposited: ['Đã cọc', 'p-warn'], cancelled: ['Đã huỷ', 'p-mut'] };
@@ -194,12 +194,28 @@ async function flush() {
 
 /* ---------- Đội nhóm ---------- */
 async function vTeam() {
+  const seg = `<div class="seg"><button class="${S.teamTab === 'team' ? 'on' : ''}" data-act="teamtab" data-k="team">Đội của tôi</button><button class="${S.teamTab === 'rank' ? 'on' : ''}" data-act="teamtab" data-k="rank">Xếp hạng</button></div>`;
+  return seg + (S.teamTab === 'rank' ? await vRank() : await vMyTeam());
+}
+const treeRows = (nodes, depth = 0) => nodes.map((n) => `<div class="item" style="cursor:default;padding-left:${depth * 18}px"><div class="av">${esc(initials(n.name))}</div><div class="mid"><b>${esc(n.name)}</b><span>${esc(n.code)} · L${n.level}${n.size ? ' · ' + n.size + ' thành viên dưới' : ''}</span></div><div class="end">${vnd(n.team_revenue)}</div></div>` + treeRows(n.children, depth + 1)).join('');
+async function vMyTeam() {
   S.team = await load('team', '/team'); const t = S.team;
-  const rows = t.rows.map((r) => `<div class="item"><div class="av">${esc(initials(r.name))}</div><div class="mid"><b>${esc(r.name)}</b><span>${esc(r.code)} · L${r.level} · ${esc(r.province || '')}</span></div><div class="end">${vnd(r.month_revenue)}<br>${pill(...(STATUS[r.status_layer] || ['—', 'p-mut']))}</div></div>`).join('');
+  let net = null; try { net = await load('network', '/network'); } catch { /* offline */ }
+  const rows = t.rows.map((r) => `<div class="item" style="cursor:default"><div class="av">${esc(initials(r.name))}</div><div class="mid"><b>${esc(r.name)}</b><span>${esc(r.code)} · L${r.level} · ${esc(r.province || '')}</span></div><div class="end">${vnd(r.month_revenue)}<br>${pill(...(STATUS[r.status_layer] || ['—', 'p-mut']))}</div></div>`).join('');
   return `<div class="card hero"><div class="lbl">Doanh thu đội tháng này</div><div class="big">${vnd(t.month_revenue)}</div><span class="chip">${t.size} thành viên trực tiếp (N-1)</span></div>
     ${t.concentration_alert ? `<div class="alert">⚠️ Một thành viên đang chiếm ${Math.round(t.concentration * 100)}% doanh thu đội. Hãy hỗ trợ thêm các thành viên khác để đội vững hơn.</div>` : ''}
     <button class="btn block" data-act="invite">${ico('share')} Mời đại sứ mới</button>
-    <div class="card">${t.rows.length ? `<div class="list">${rows}</div>` : empty('Chưa có thành viên. Chia sẻ link tuyển dụng để xây đội nhóm.')}</div>`;
+    <div class="card">${t.rows.length ? `<div class="list">${rows}</div>` : empty('Chưa có thành viên. Chia sẻ link tuyển dụng để xây đội nhóm.')}</div>
+    ${net && net.size > t.size ? `<div class="card"><h3>Cây đội nhóm (${net.size} thành viên)</h3><div class="list">${treeRows(net.children)}</div></div>` : ''}`;
+}
+async function vRank() {
+  const d = await load('rank', '/leaderboard'); const me = S.today.me;
+  const m = d.me || {};
+  const list = (arr, mode) => arr.map((r) => `<div class="item" style="cursor:default${r.id === me.id ? ';background:var(--pri-l);border-radius:12px;padding-left:8px;padding-right:8px' : ''}"><div class="av" style="${r.rank <= 3 ? 'background:#fde68a;color:#92400e' : ''}">${r.rank}</div><div class="mid"><b>${esc(r.name)}${r.id === me.id ? ' (bạn)' : ''}</b><span>${esc(r.province || '')}</span></div><div class="end">${mode === 'stu' ? r.students + ' HV' : vnd(r.revenue)}</div></div>`).join('');
+  const grp = Object.entries(d.by_group).map(([g, l]) => `<div class="card"><h3>${esc((S.catalog && S.catalog.groups[g]) || { funix: 'FUNiX', hocmai: 'HOCMAI', icanconnect: 'ICANCONNECT' }[g] || g)} — Top 3</h3><div class="list">${list(l)}</div></div>`).join('');
+  return `<div class="card hero"><div class="lbl">Thứ hạng của bạn tháng ${esc((d.period.month || '').slice(5))}/${esc((d.period.month || '').slice(0, 4))}</div><div class="big">${m.revenue_rank ? '#' + m.revenue_rank : 'Chưa xếp hạng'}</div><span class="chip">${m.revenue_rank ? 'Doanh thu ' + vnd(m.revenue) + ' · ' + m.students + ' học viên' : 'Hãy có đơn thanh toán đầu tiên của tháng!'} · ${d.participants} đại sứ có doanh số</span></div>
+    <div class="card"><h3>Top 10 doanh thu</h3>${d.top_revenue.length ? `<div class="list">${list(d.top_revenue)}</div>` : empty('Chưa có đơn thanh toán trong tháng')}</div>
+    <div class="card"><h3>Top 10 số học viên</h3>${d.top_students.length ? `<div class="list">${list(d.top_students, 'stu')}</div>` : empty('Chưa có dữ liệu')}</div>${grp}`;
 }
 
 /* ---------- Contact tuyển dụng ---------- */
@@ -261,6 +277,7 @@ const acts = {
   ofilter: (el) => { S.orderFilter = el.dataset.k; view(); },
   order: async (el) => { if (!S.orders) { try { S.orders = await load('orders_', '/orders?size=100'); } catch (e) { return toast(e.message); } } orderSheet(el.dataset.id); },
   newOrder, addContact, goal: goalSheet, pw: () => pwSheet(false), notifs: notifSheet, close: closeSheet,
+  teamtab: (el) => { S.teamTab = el.dataset.k; view(); },
   qrtab: (el) => { S.qrTab = el.dataset.k; view(); },
   copyText: (el) => copy(el.dataset.text), share: (el) => share(el.dataset.text),
   invite: () => share(S.today.me.recruit_link),
