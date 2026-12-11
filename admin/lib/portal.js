@@ -17,7 +17,31 @@ const PORTAL_DEFAULT = {
   elite: { visible: true, title: 'Galaxy Elite Awards', description: 'Chương trình thi đua thưởng Quý và thưởng Kỳ dành cho Đại sứ Giáo dục' },
   ican_learning: { visible: true, product_links: Object.fromEntries(ICAN_PRODUCTS.map(([k]) => [k, ''])) },
 };
+// Link bán hàng (tuyển sinh) theo từng sản phẩm, cùng danh sách sản phẩm với Bảng hoa hồng
+const cs = require('./catalog-seed');
+const slug = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const SALES_PRODUCTS = cs.FAMILIES.flatMap(([group, list]) => list.map((name) => ({ key: slug(name), group, brand: GROUPS[group], name })));
+const SALES_DEFAULT = { ref_param: 'ref', utm: true, products: Object.fromEntries(SALES_PRODUCTS.map((p) => [p.key, { url: '', visible: true }])) };
 const crypto = require('crypto');
+function salesConfig(s) {
+  const c = s || {}; const products = {};
+  for (const p of SALES_PRODUCTS) products[p.key] = { ...SALES_DEFAULT.products[p.key], ...((c.products || {})[p.key] || {}) };
+  return { ref_param: c.ref_param || SALES_DEFAULT.ref_param, utm: c.utm !== undefined ? !!c.utm : true, products };
+}
+// Link của một đại sứ cho từng sản phẩm: landing page do admin cấu hình + mã đại sứ (+ UTM).
+// Sản phẩm chưa có landing page thì dùng link giới thiệu chung kèm mã sản phẩm, để vẫn ghi nhận đúng sản phẩm.
+function agentSalesLinks(agent) {
+  const c = salesConfig(store.read('portal', {}).sales_links);
+  return SALES_PRODUCTS.filter((p) => c.products[p.key].visible !== false).map((p) => {
+    const base = c.products[p.key].url; let url;
+    if (base) {
+      const u = new URL(base); u.searchParams.set(c.ref_param, agent.code);
+      if (c.utm) { u.searchParams.set('utm_source', 'ams'); u.searchParams.set('utm_medium', 'ambassador'); u.searchParams.set('utm_campaign', p.key); }
+      url = u.toString();
+    } else { const u = new URL(agent.affiliate_link); u.searchParams.set('p', p.key); url = u.toString(); }
+    return { key: p.key, group: p.group, brand: p.brand, name: p.name, url, landing: !!base };
+  });
+}
 function portalConfig() {
   const s = store.read('portal', {});
   return {
@@ -25,12 +49,13 @@ function portalConfig() {
     elite: { ...PORTAL_DEFAULT.elite, ...(s.elite || {}) },
     ican_learning: { ...PORTAL_DEFAULT.ican_learning, ...(s.ican_learning || {}), product_links: { ...PORTAL_DEFAULT.ican_learning.product_links, ...((s.ican_learning || {}).product_links || {}) } },
     terms: termsConfig(s.terms),
+    sales_links: salesConfig(s.sales_links),
   };
 }
 const isUrl = (u) => !u || /^https?:\/\/[^\s]+$/i.test(u);
 function savePortal(input) {
   const cur = portalConfig(); const b = input || {};
-  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } }, terms: { ...cur.terms } };
+  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } }, terms: { ...cur.terms }, sales_links: JSON.parse(JSON.stringify(cur.sales_links)) };
   if (b.terms) {
     const t = b.terms; const content = t.content !== undefined ? String(t.content).replace(/\r\n/g, '\n').trim().slice(0, 60000) : cur.terms.content;
     const title = t.title !== undefined ? str(t.title, 160) : cur.terms.title;
@@ -54,6 +79,16 @@ function savePortal(input) {
       if (v === undefined) continue;
       if (!isUrl(str(v, 500))) throw err(400, 'Link sản phẩm phải bắt đầu bằng http:// hoặc https://');
       next.ican_learning.product_links[k] = str(v, 500);
+    }
+  }
+  if (b.sales_links) {
+    const sl = b.sales_links;
+    if (sl.ref_param !== undefined) { const r = str(sl.ref_param, 40); if (!/^[A-Za-z0-9_-]+$/.test(r)) throw err(400, 'Tên tham số mã đại sứ chỉ gồm chữ, số, gạch dưới hoặc gạch ngang'); next.sales_links.ref_param = r; }
+    if (sl.utm !== undefined) next.sales_links.utm = !!sl.utm;
+    for (const p of SALES_PRODUCTS) {
+      const v = (sl.products || {})[p.key]; if (!v) continue;
+      if (v.url !== undefined) { const u = str(v.url, 500); if (!isUrl(u)) throw err(400, `Link ${p.name} phải bắt đầu bằng http:// hoặc https://`); next.sales_links.products[p.key].url = u; }
+      if (v.visible !== undefined) next.sales_links.products[p.key].visible = !!v.visible;
     }
   }
   store.write('portal', { ...next, terms: next.terms.is_default ? undefined : next.terms });
@@ -347,4 +382,4 @@ function registerPublic(b, ip) {
   return a;
 }
 
-module.exports = { termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
+module.exports = { SALES_PRODUCTS, agentSalesLinks, termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
