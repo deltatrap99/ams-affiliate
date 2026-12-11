@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-affiliate-v5';
+const CACHE_NAME = 'ams-affiliate-v6';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -13,7 +13,11 @@ const ASSETS_TO_CACHE = [
   '/detail.css',
   '/mobile.css',
   '/icon.svg',
-  '/manifest.json'
+  '/manifest.json',
+  '/agent.html',
+  '/agent.css',
+  '/agent.js',
+  '/agent.webmanifest'
 ];
 
 self.addEventListener('install', (event) => {
@@ -46,6 +50,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Không bao giờ cache API (dữ liệu có đăng nhập, có thể dùng chung thiết bị) — ứng dụng tự giữ cache theo tài khoản.
+  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
 
   // NETWORK FIRST for everything — always try server first, fallback to cache
   event.respondWith(

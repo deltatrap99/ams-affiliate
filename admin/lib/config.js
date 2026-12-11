@@ -9,6 +9,7 @@ const DEFAULTS = {
   leadExpiryDays: 30,
   depositDueDays: 7,
   concentrationAlert: 0.5,
+  defaultGoalMonthly: 5000000, // mục tiêu hoa hồng tháng mặc định của đại sứ (VND)
 };
 const LEVELS = {
   0: 'Lead', 1: 'Connected', 2: 'Contacted', 3: 'Confirmed', 4: 'Registered',

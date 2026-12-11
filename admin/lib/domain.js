@@ -1,5 +1,6 @@
 const store = require('./store');
 const cfg = require('./config');
+const { hashPassword } = require('./auth');
 
 const DAY = 86400000;
 const daysBetween = (a, b) => Math.floor((new Date(b) - new Date(a)) / DAY);
@@ -72,6 +73,7 @@ function registerAgent(input) {
   const email = input.email.trim().toLowerCase();
   const phone = input.phone.replace(/\s/g, '');
   if (agents.some((a) => a.email === email || a.phone === phone)) { const e = new Error('Email hoặc SĐT đã được đăng ký'); e.status = 409; throw e; }
+  if (input.password != null && String(input.password) !== '' && String(input.password).length < 8) { const e = new Error('Mật khẩu tối thiểu 8 ký tự'); e.status = 400; throw e; }
   let upline = null;
   if (input.upline) {
     const q = String(input.upline).trim().toLowerCase();
@@ -86,6 +88,7 @@ function registerAgent(input) {
     model, upline_id: upline ? upline.id : null, level: 0, registered_at: now, joined_at: now,
     // PRD P0: affiliate link is active immediately at L4, no waiting for Support allocation.
     affiliate_link: `https://ams.galaxyedu.vn/r/${code}`, link_active: true, support_id: null, level_history: [],
+    password_hash: input.password ? hashPassword(input.password) : null, must_change_password: false,
   };
   setLevel(agent, 4, 'Đăng ký mã thành công');
   agents.push(agent);
@@ -122,7 +125,11 @@ function createOrder(input, actor) {
   }
   const now = new Date().toISOString();
   const orders = store.read('orders');
+  // Offline-first clients retry with the same client_ref: return the existing order instead of duplicating it.
+  const ref = input.client_ref ? String(input.client_ref).slice(0, 64) : null;
+  if (ref) { const dup = orders.find((o) => o.client_ref === ref && o.agent_id === agent.id); if (dup) return { ...dup, deduplicated: true }; }
   const order = {
+    client_ref: ref,
     id: 'DH' + String(10000 + orders.length + 1), agent_id: agent.id, agent_code: agent.code,
     customer: { name: c.name.trim(), phone: String(c.phone).replace(/\s/g, ''), email: (c.email || '').trim() },
     product_id: product.id, product_name: product.name, product_group: product.group, product_kind: product.kind, line_id: line.id, line_name: line.name,
@@ -302,4 +309,57 @@ function toCSV(rows, cols) {
   return '﻿' + [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map((c) => esc(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))].join('\n');
 }
 
-module.exports = { createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+/* ---------- Agent portal (dữ liệu của chính đại sứ) ---------- */
+const publicAgent = (a) => { if (!a) return a; const { password_hash, ...rest } = a; return { ...rest, has_password: !!password_hash }; };
+const vnMonth = (iso) => new Date(+new Date(iso) + 7 * 3600000).toISOString().slice(0, 7);
+const money = (n) => Math.round(n || 0);
+
+function monthStats(orders, ym) {
+  const paid = orders.filter((o) => o.status === 'paid' && o.paid_at && vnMonth(o.paid_at) === ym);
+  return { orders: paid.length, revenue: paid.reduce((s, o) => s + o.amount, 0), commission: paid.reduce((s, o) => s + (o.commission_estimated || 0), 0) };
+}
+function nextStep(agent, hasPaid) {
+  if (agent.level < 7 && !hasPaid) return { title: 'Tạo đơn đầu tiên', body: 'Đơn đầu tiên giúp bạn lên Active (L7) và nhận hoa hồng. Dùng nút + để tạo đơn nhanh, hoặc gửi link giới thiệu cho khách.' };
+  if (agent.level === 7) return { title: 'Xây đội nhóm', body: 'Mời một đại sứ mới qua link tuyển dụng. Khi người đó phát sinh doanh số đầu tiên, bạn lên Team Builder (L8).' };
+  return null;
+}
+function agentToday(agentId, now = new Date()) {
+  const agents = store.read('agents'); const me = agents.find((a) => a.id === agentId);
+  const orders = store.read('orders'); const mine = orders.filter((o) => o.agent_id === agentId);
+  const ym = vnMonth(now.toISOString());
+  const st = monthStats(mine, ym);
+  const lastM = new Date(now); lastM.setUTCMonth(lastM.getUTCMonth() - 1);
+  const prev = monthStats(mine, vnMonth(lastM.toISOString()));
+  const s = cfg.settings();
+  const goal = money(me.goal_monthly || s.defaultGoalMonthly);
+  const pending = mine.filter((o) => o.status === 'deposited');
+  const downline = agents.filter((a) => a.upline_id === agentId);
+  const dst = withStatus(downline, orders, now);
+  const teamRevenue = orders.filter((o) => downline.some((x) => x.id === o.agent_id)).filter((o) => o.status === 'paid' && o.paid_at && vnMonth(o.paid_at) === ym).reduce((a, o) => a + o.amount, 0);
+  const contacts = store.read('contacts').filter((c) => c.upline_id === agentId && !c.agent_id);
+  const dueList = pending.map((o) => ({ id: o.id, customer: o.customer.name, phone: o.customer.phone, product: o.product_name, remaining: o.amount - o.deposit_amount, due_at: o.due_at, hours_left: o.due_at ? Math.round((new Date(o.due_at) - now) / 3600000) : null })).sort((a, b) => String(a.due_at).localeCompare(String(b.due_at)));
+  const leads = contacts.map((c) => { const age = daysBetween(c.created_at, now); return { id: c.id, name: c.name, phone: c.phone, level: c.level, age_days: age, days_left: Math.max(0, s.leadExpiryDays - age), stale: age >= s.contactStaleDays, duplicate: !!c.duplicate_of }; })
+    .filter((c) => !c.duplicate).sort((a, b) => a.days_left - b.days_left);
+  const notifs = store.read('notifications').filter((n) => n.to === agentId);
+  return {
+    me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, must_change_password: !!me.must_change_password },
+    month: { key: ym, ...st, pending_commission: pending.reduce((a, o) => a + (commissionFor(o.amount, o.line_id, o.created_at).amount || 0), 0), pending_orders: pending.length, prev_commission: prev.commission, change_pct: prev.commission ? Math.round(((st.commission - prev.commission) / prev.commission) * 100) : null },
+    goal: { target: goal, achieved: st.commission, pct: goal ? Math.min(100, Math.round((st.commission / goal) * 100)) : 0, remaining: Math.max(0, goal - st.commission) },
+    actions: { deposits_due: dueList, leads: leads.slice(0, 8), leads_total: leads.length },
+    team: { size: downline.length, active: dst.filter((x) => x.status_layer === 'core' || x.status_layer === 'new').length, at_risk: dst.filter((x) => x.status_layer === 'at_risk').length, month_revenue: teamRevenue },
+    notifications: { unread: notifs.filter((n) => !n.read).length, latest: notifs.slice(-5).reverse() },
+    next_step: nextStep(me, mine.some((o) => o.status === 'paid')),
+  };
+}
+function agentTeam(agentId, now = new Date()) {
+  const agents = store.read('agents'); const orders = store.read('orders'); const ym = vnMonth(now.toISOString());
+  const rows = withStatus(agents.filter((a) => a.upline_id === agentId), orders, now).map((a) => {
+    const st = monthStats(orders.filter((o) => o.agent_id === a.id), ym);
+    return { id: a.id, code: a.code, name: a.name, province: a.province, phone: a.phone, level: a.level, level_name: cfg.LEVELS[a.level], status_layer: a.status_layer, last_paid_at: a.last_paid_at, month_revenue: st.revenue, month_orders: st.orders };
+  }).sort((a, b) => b.month_revenue - a.month_revenue);
+  const total = rows.reduce((s, r) => s + r.month_revenue, 0);
+  const top = rows[0];
+  return { size: rows.length, month_revenue: total, concentration: total && top ? Math.round((top.month_revenue / total) * 100) / 100 : 0, concentration_alert: !!(total && top && top.month_revenue / total >= cfg.settings().concentrationAlert && rows.length > 1), rows };
+}
+
+module.exports = { publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
