@@ -5,6 +5,7 @@ const QRCode = require('qrcode');
 const store = require('../lib/store');
 const cfg = require('../lib/config');
 const d = require('../lib/domain');
+const portal = require('../lib/portal');
 const { hashPassword, verifyPassword, parseCookies, limiter } = require('../lib/auth');
 
 const TTL = 14 * 24 * 3600 * 1000; // PWA: giữ đăng nhập 14 ngày
@@ -52,7 +53,16 @@ function requireAgent(req, res, next) {
 }
 router.use(requireAgent);
 
-router.get('/me', wrap((req) => d.publicAgent(req.agent)));
+const meView = (a, req) => ({ ...d.publicAgent(a), avatar_url: portal.avatarUrl(a), ...(req ? { recruit_link: recruitLink(req, a) } : {}) });
+router.get('/me', wrap((req) => meView(req.agent, req)));
+// Hồ sơ: đổi ảnh đại diện (không cần mật khẩu), email và SĐT (cần mật khẩu hiện tại vì là thông tin đăng nhập)
+router.patch('/me', wrap((req) => { const r = portal.updateProfile(req.agent.id, req.body); return { ...meView(r.agent, req), changed: r.changed }; }));
+router.put('/me/avatar', wrap((req) => ({ avatar_url: portal.setAvatar(req.agent.id, req.body && req.body.data_url) })));
+router.delete('/me/avatar', wrap((req) => portal.clearAvatar(req.agent.id)));
+router.get('/avatar', (req, res) => {
+  const f = portal.avatarFile(req.agent); if (!f) return res.status(404).end();
+  res.setHeader('Content-Type', f.mime); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'private, max-age=86400'); res.sendFile(f.file);
+});
 router.post('/auth/change-password', wrap((req) => {
   const { current, next } = req.body || {};
   if (!verifyPassword(current, req.agent.password_hash)) throw err(400, 'Mật khẩu hiện tại không đúng');
@@ -62,7 +72,7 @@ router.post('/auth/change-password', wrap((req) => {
   return { ok: true };
 }));
 
-router.get('/today', wrap((req) => { const t = d.agentToday(req.agent.id); t.me.recruit_link = recruitLink(req, req.agent); return t; }));
+router.get('/today', wrap((req) => { const t = d.agentToday(req.agent.id); t.me.recruit_link = recruitLink(req, req.agent); t.me.avatar_url = portal.avatarUrl(req.agent); t.portal = { ican: portal.portalConfig().ican_learning.visible }; return t; }));
 router.put('/goal', wrap((req) => {
   const g = Math.round(Number(req.body && req.body.target));
   if (!(g >= 100000 && g <= 10000000000)) throw err(400, 'Mục tiêu không hợp lệ (tối thiểu 100.000đ)');
@@ -84,9 +94,9 @@ router.post('/orders/:id/complete-deposit', wrap((req) => {
 router.get('/catalog', wrap(() => {
   const cat = store.read('catalog'); const now = new Date().toISOString(); const cs = require('../lib/catalog-seed');
   return {
-    groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null,
+    groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null, base_rate: (d.commissionTable(now) || {}).base_rate || null, note: (d.commissionTable(now) || {}).note || '',
     families: cs.FAMILIES.map(([group, list]) => ({ group, brand: cfg.PRODUCT_GROUPS[group], products: list })),
-    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, family: cs.familyOf(l.id), rate: d.commissionFor(100, l.id, now).rate, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
+    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, family: cs.familyOf(l.id), rate: d.commissionFor(100, l.id, now).rate, coef: d.commissionFor(100, l.id, now).coef, category: l.category, form: l.form, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
   };
 }));
 
@@ -118,9 +128,14 @@ router.get('/prospects', wrap((req) => {
 router.post('/prospects', wrap((req, res) => { res.status(201); const p = d.createProspect({ ...(req.body || {}), agent_id: req.agent.id, source: 'manual' }, req.agent.id); return { id: p.id, duplicate: !!p.duplicate_of }; }));
 router.patch('/prospects/:id', wrap((req) => { d.setProspectLevel(req.params.id, req.body && req.body.level, 'Đại sứ cập nhật', req.agent.id); return { ok: true }; }));
 
-// Chiến dịch và tài nguyên nội dung (do admin quản lý trong CMS)
-router.get('/campaigns', wrap(() => store.read('campaigns', []).filter((c) => c.status !== 'draft').map(({ kpis, ...c }) => c)));
-router.get('/contents', wrap(() => store.read('contents', []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))));
+// Chiến dịch (theo thương hiệu, School Summit, Galaxy Elite Awards) và tài nguyên nội dung do admin cấu hình
+router.get('/campaigns', wrap(() => portal.campaignsForAgent()));
+router.get('/contents', wrap(() => portal.contentsForAgent()));
+
+// ICAN Learning Platform: tạo tài khoản, kho tài khoản, thông tin học tập (chỉ thấy tài khoản do chính mình tạo)
+router.post('/ican/accounts', wrap((req, res) => { const a = portal.createIcanAccount(req.agent, req.body); res.status(201); return a; }));
+router.get('/ican/accounts', wrap((req) => portal.icanAccounts(req.agent.id, req.query)));
+router.get('/ican/study', wrap((req) => portal.icanStudy(req.agent.id)));
 
 // Thông báo
 router.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.agent.id).slice(-100).reverse()));
@@ -128,6 +143,13 @@ router.post('/notifications/read', wrap((req) => {
   const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids : null;
   const list = store.read('notifications'); let n = 0;
   for (const x of list) if (x.to === req.agent.id && !x.read && (!ids || ids.includes(x.id))) { x.read = true; n++; }
+  store.write('notifications', list); return { marked: n };
+}));
+
+router.post('/notifications/unread', wrap((req) => {
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
+  const list = store.read('notifications'); let n = 0;
+  for (const x of list) if (x.to === req.agent.id && x.read && ids.includes(x.id)) { x.read = false; n++; }
   store.write('notifications', list); return { marked: n };
 }));
 

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cổng Đại sứ — AMS Admin</title>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.fg{display:grid;gap:12px}.fg label{display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:4px}
+.sw{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}.sw input{width:18px;height:18px}
+.hint{font-size:12px;color:#64748b;margin:0}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}.c-on{background:#d1fae5;color:#065f46}.c-off{background:#e5e7eb;color:#374151}
+.note{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+</style>
+<link rel="manifest" href="/manifest.json">
+</head>
+<body>
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Cổng Đại sứ</span></div></div>
+  <div class="header-right"><div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button></div>
+</header>
+<main class="admin-main">
+<div class="page-header"><div><h1 class="page-title">Cổng Đại sứ</h1><p class="page-sub">Cấu hình những gì Đại sứ nhìn thấy trên cổng: School Summit, Galaxy Elite Awards, ICAN Learning Platform. Chiến dịch và nội dung theo thương hiệu được chỉnh ở trang Chiến dịch và Nội dung.</p></div></div>
+<div class="note">Mỗi mục có công tắc Hiển thị. Tắt thì mục đó biến mất khỏi cổng Đại sứ ngay lập tức.</div>
+
+<div class="grid2">
+  <div class="card"><div class="card-header"><h3>School Summit</h3></div><div class="card-body"><form class="fg" id="f-ss" onsubmit="return false">
+    <label class="sw"><input type="checkbox" name="visible"> Hiển thị trên cổng Đại sứ</label>
+    <div><label>Tiêu đề</label><input class="form-input" name="title" maxlength="120"></div>
+    <div><label>Mô tả ngắn</label><textarea class="form-input" name="description" rows="2" maxlength="400"></textarea></div>
+    <div><label>Link đích (mở khi Đại sứ bấm vào)</label><input class="form-input" name="url" placeholder="https://ams.hocmai.com/schoolsummit"></div>
+    <div><button class="btn btn-primary" onclick="saveSS()"><i class="fas fa-floppy-disk"></i> Lưu</button></div></form></div></div>
+
+  <div class="card"><div class="card-header"><h3>Galaxy Elite Awards</h3></div><div class="card-body"><form class="fg" id="f-el" onsubmit="return false">
+    <label class="sw"><input type="checkbox" name="visible"> Hiển thị trên cổng Đại sứ</label>
+    <div><label>Tiêu đề</label><input class="form-input" name="title" maxlength="120"></div>
+    <div><label>Mô tả chung</label><textarea class="form-input" name="description" rows="2" maxlength="400"></textarea></div>
+    <div><button class="btn btn-primary" onclick="saveEL()"><i class="fas fa-floppy-disk"></i> Lưu</button></div></form></div></div>
+</div>
+
+<div class="card" style="margin-bottom:16px"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center"><h3>Chương trình thi đua (thưởng Quý, thưởng Kỳ)</h3><button class="btn btn-primary" onclick="awardForm()"><i class="fas fa-plus"></i> Thêm chương trình</button></div>
+<div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Loại</th><th>Tên chương trình</th><th>Thời gian</th><th>Hiển thị</th><th></th></tr></thead><tbody id="aw"></tbody></table></div></div></div>
+
+<div class="card"><div class="card-header"><h3>ICAN Learning Platform</h3></div><div class="card-body"><form class="fg" id="f-ic" onsubmit="return false">
+  <label class="sw"><input type="checkbox" name="visible"> Hiển thị mục ICAN Learning Platform trên cổng Đại sứ</label>
+  <p class="hint">Link đăng nhập mua khóa học hoặc học tập theo từng sản phẩm. Để trống thì nút tương ứng báo chưa cấu hình.</p>
+  <div class="grid2" id="icl" style="margin:0"></div>
+  <div><button class="btn btn-primary" onclick="saveIC()"><i class="fas fa-floppy-disk"></i> Lưu</button></div></form></div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dmy=d=>d?d.split('-').reverse().join('/'):'';
+let P=null;
+async function call(method,url,body){const r=await fetch('/api/v2'+url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Có lỗi xảy ra');return d}
+async function load(){P=await call('GET','/portal');const c=P.config;
+  const fill=(id,o)=>{const f=$(id);f.visible.checked=!!o.visible;for(const k of ['title','description','url'])if(f[k])f[k].value=o[k]||''};
+  fill('f-ss',c.school_summit);fill('f-el',c.elite);$('f-ic').visible.checked=!!c.ican_learning.visible;
+  $('icl').innerHTML=P.ican_products.map(([k,l])=>`<div><label>${esc(l)}</label><input class="form-input" data-k="${k}" value="${esc(c.ican_learning.product_links[k]||'')}" placeholder="https://"></div>`).join('');
+  $('aw').innerHTML=P.awards.length?P.awards.map(a=>`<tr><td>${esc(P.award_types[a.type])}</td><td><b>${esc(a.title)}</b><div class="hint">${esc(a.period_label||'')}</div></td><td>${a.date_start||a.date_end?esc(dmy(a.date_start)+' đến '+dmy(a.date_end)):''}</td><td><span class="chip ${a.visible!==false?'c-on':'c-off'}">${a.visible!==false?'Đang hiển thị':'Đang ẩn'}</span></td><td style="white-space:nowrap"><button class="btn btn-outline" onclick="awardForm('${a.id}')">Sửa</button> <button class="btn btn-outline" onclick="delAward('${a.id}')">Xóa</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b">Chưa có chương trình nào. Bấm Thêm chương trình.</td></tr>'}
+const v=f=>({visible:f.visible.checked,title:f.title.value,description:f.description.value});
+async function saveSS(){try{const f=$('f-ss');await call('PUT','/portal',{school_summit:{...v(f),url:f.url.value}});showToast('Đã lưu School Summit','success');load()}catch(e){showToast(e.message,'error')}}
+async function saveEL(){try{await call('PUT','/portal',{elite:v($('f-el'))});showToast('Đã lưu Galaxy Elite Awards','success');load()}catch(e){showToast(e.message,'error')}}
+async function saveIC(){try{const links={};document.querySelectorAll('#icl input').forEach(i=>links[i.dataset.k]=i.value.trim());await call('PUT','/portal',{ican_learning:{visible:$('f-ic').visible.checked,product_links:links}});showToast('Đã lưu ICAN Learning Platform','success');load()}catch(e){showToast(e.message,'error')}}
+function awardForm(id){const a=P.awards.find(x=>x.id===id)||{type:'quarter',visible:true};
+  showModal(id?'Sửa chương trình':'Thêm chương trình',`<form class="fg" id="f-aw" onsubmit="return false">
+  <div class="grid2" style="margin:0"><div><label>Loại</label><select class="form-select" name="type">${Object.entries(P.award_types).map(([k,l])=>`<option value="${k}" ${a.type===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+  <div><label>Nhãn kỳ (VD: Quý 4/2026)</label><input class="form-input" name="period_label" value="${esc(a.period_label||'')}"></div></div>
+  <div><label>Tên chương trình *</label><input class="form-input" name="title" value="${esc(a.title||'')}" required></div>
+  <div><label>Mô tả</label><textarea class="form-input" name="description" rows="3">${esc(a.description||'')}</textarea></div>
+  <div><label>Phần thưởng</label><textarea class="form-input" name="rewards" rows="3">${esc(a.rewards||'')}</textarea></div>
+  <div><label>Điều kiện</label><textarea class="form-input" name="conditions" rows="3">${esc(a.conditions||'')}</textarea></div>
+  <div class="grid2" style="margin:0"><div><label>Bắt đầu</label><input class="form-input" type="date" name="date_start" value="${esc(a.date_start||'')}"></div><div><label>Kết thúc</label><input class="form-input" type="date" name="date_end" value="${esc(a.date_end||'')}"></div></div>
+  <label class="sw"><input type="checkbox" name="visible" ${a.visible!==false?'checked':''}> Hiển thị trên cổng Đại sứ</label></form>`,
+  {footerHTML:`<button class="btn btn-outline" onclick="hideModal()">Hủy</button> <button class="btn btn-primary" onclick="saveAward('${id||''}')">Lưu</button>`})}
+async function saveAward(id){const f=$('f-aw');const b=Object.fromEntries(new FormData(f));b.visible=f.visible.checked;
+  try{id?await call('PUT','/elite-awards/'+id,b):await call('POST','/elite-awards',b);hideModal();showToast('Đã lưu chương trình','success');load()}catch(e){showToast(e.message,'error')}}
+async function delAward(id){if(!confirm('Xóa chương trình này?'))return;try{await call('DELETE','/elite-awards/'+id);showToast('Đã xóa','success');load()}catch(e){showToast(e.message,'error')}}
+load();
+</script>
+</body></html>

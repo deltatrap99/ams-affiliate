@@ -3,7 +3,16 @@
 const store = require('../lib/store');
 require('../lib/seed').seed();
 const d = require('../lib/domain');
-if (store.read('orders').length && !process.argv.includes('--force')) { console.log('Đã có dữ liệu đơn hàng, bỏ qua seed demo (dùng --force để ép).'); process.exit(0); }
+// Galaxy Elite Awards và tài khoản ICAN Learning mẫu (dữ liệu demo), chạy cả khi đã có dữ liệu cũ
+function extras(me) {
+  const portal = require('../lib/portal');
+  if (!portal.awards().length) {
+    portal.createAward({ type: 'quarter', title: 'Thi đua doanh số Quý 4/2026', period_label: 'Quý 4/2026', description: 'Chương trình mẫu để xem giao diện. Admin chỉnh nội dung thật trong trang Cổng Đại sứ.', rewards: 'Top 1: 10.000.000đ. Top 2: 5.000.000đ. Top 3: 3.000.000đ', conditions: 'Tính theo doanh số đã thanh toán trong quý', date_start: '2026-10-01', date_end: '2026-12-31' });
+    portal.createAward({ type: 'period', title: 'Thi đua tuyển dụng tháng 12/2026', period_label: 'Kỳ 12/2026', description: 'Chương trình mẫu để xem giao diện.', rewards: 'Top 3 tuyển dụng nhiều đại sứ mới nhất nhận thưởng nóng', conditions: 'Đại sứ mới phải có mã đã kích hoạt trong kỳ', date_start: '2026-12-01', date_end: '2026-12-31' });
+  }
+  if (me && !store.read('ican_learning', []).length) portal.createIcanAccount(me, { first_name: 'An', last_name: 'Nguyễn Minh', dob: '2012-05-20', gender: 'Nam', email: 'an.nguyen.demo@example.com', phone: '0911000001', password: 'demo12345', password2: 'demo12345', province: 'Hà Nội', address: '12 Phố Demo', rep_name: 'Nguyễn Văn Bố', rep_email: 'bo.nguyen.demo@example.com', rep_phone: '0911000002' });
+}
+if (store.read('orders').length && !process.argv.includes('--force')) { extras(store.read('agents').find((a) => a.code === 'GE-10021')); console.log('Đã có dữ liệu đơn hàng, bỏ qua seed demo (dùng --force để ép).'); process.exit(0); }
 const PW = 'demo12345';
 const reg = (name, phone, email, province, upline) => d.registerAgent({ name, phone, email, province, upline, password: PW });
 const me = reg('Nguyễn Thị Minh Anh', '0901000001', 'minhanh@demo.vn', 'Hà Nội');
@@ -28,6 +37,7 @@ pro(me, 'Đặng Bảo Ngọc', '0966000005', 'Tutoring', 'testsite', 3); pro(me
 pro(me, 'Vũ Đức Anh', '0966000007', 'Test Prep', 'testsite', 5); pro(me, 'Bùi Thanh Tâm', '0966000008', 'FUNiX Mentor', 'landing', 1);
 pro(n1, 'Ngô Phương Linh', '0966000011', 'Easy SPEAK', 'landing', 5); pro(n1, 'Đinh Công Minh', '0966000012', 'Tutoring', 'landing', 0);
 pro(n2, 'Lý Kim Chi', '0966000013', 'FUNiX Vocational', 'testsite', 4); pro(e1, 'Mai Anh Tuấn', '0966000014', 'Easy IELTS', 'landing', 0);
+extras(me);
 d.runJobs();
 d.broadcast({ title: 'Họp đội chiều thứ Sáu', body: 'Mời các đại sứ tham gia họp trực tuyến lúc 15h.', segment: { upline_code: me.code } }, 'demo');
 console.log(`\nĐã tạo dữ liệu demo.\n  Cổng đại sứ: http://localhost:3000/agent.html  (đăng nhập ${me.code} / ${PW})\n  Admin:       http://localhost:3000/admin/\n`);

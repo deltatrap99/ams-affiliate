@@ -2,6 +2,7 @@ const express = require('express');
 const store = require('../lib/store');
 const cfg = require('../lib/config');
 const d = require('../lib/domain');
+const portal = require('../lib/portal');
 
 const can = (perm) => (req, res, next) => {
   const a = req.admin;
@@ -147,5 +148,14 @@ api.put('/commission-tables/:period', can('all'), wrap((req) => {
   t.push({ ...req.body, period: req.params.period }); store.write('commission_tables', t); return { ok: true, periods: t.map((x) => x.period) };
 }));
 api.put('/settings', can('all'), wrap((req) => { store.write('settings', { ...store.read('settings', {}), ...req.body }); return cfg.settings(); }));
+
+
+/* Cổng Đại sứ: cấu hình hiển thị, Galaxy Elite Awards, tài khoản ICAN Learning */
+api.get('/portal', can('content'), wrap(() => ({ config: portal.portalConfig(), awards: portal.awards(), award_types: portal.AWARD_TYPES, ican_products: portal.ICAN_PRODUCTS })));
+api.put('/portal', can('content'), wrap((req) => portal.savePortal(req.body)));
+api.post('/elite-awards', can('content'), wrap((req, res) => { res.status(201); return portal.createAward(req.body); }));
+api.put('/elite-awards/:id', can('content'), wrap((req) => portal.updateAward(req.params.id, req.body)));
+api.delete('/elite-awards/:id', can('content'), wrap((req) => portal.deleteAward(req.params.id)));
+api.get('/ican-learning', can('agents'), wrap(() => portal.icanAll()));
 
 module.exports = { pub, api };

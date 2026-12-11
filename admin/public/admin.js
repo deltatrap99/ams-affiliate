@@ -352,6 +352,7 @@ const ADMIN_NAV = [
   { href: 'notify.html', icon: 'fa-paper-plane', label: 'Trung tâm thông báo', perm: 'agents' },
   { href: 'library.html', icon: 'fa-book-open', label: 'Thư viện bán hàng', perm: 'content' },
   { href: 'content.html', icon: 'fa-photo-film', label: 'Nội dung', perm: 'content' },
+  { href: 'portal.html', icon: 'fa-mobile-screen-button', label: 'Cổng Đại sứ', perm: 'content' },
   { label: 'Hệ thống' },
   { href: 'settings.html', icon: 'fa-gear', label: 'Cài đặt & Phân quyền', perm: 'root' },
 ];

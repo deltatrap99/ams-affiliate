@@ -9,7 +9,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-25T10:00:00"
+    "created_at": "2026-06-25T10:00:00",
+    "section": "admissions"
   },
   {
     "id": "ct-002",
@@ -21,7 +22,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-24T14:30:00"
+    "created_at": "2026-06-24T14:30:00",
+    "section": "admissions"
   },
   {
     "id": "ct-003",
@@ -33,7 +35,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-23T09:00:00"
+    "created_at": "2026-06-23T09:00:00",
+    "section": "admissions"
   },
   {
     "id": "ct-004",
@@ -45,6 +48,33 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "https://youtube.com/watch?v=example",
-    "created_at": "2026-06-22T16:00:00"
+    "created_at": "2026-06-22T16:00:00",
+    "section": "admissions"
+  },
+  {
+    "id": "ct-rc-001",
+    "campaign_id": "",
+    "section": "recruitment",
+    "title": "Trở thành Đại sứ Giáo dục Galaxy Education",
+    "category": "social_post",
+    "target": "all",
+    "content_html": "<p><strong>Bạn yêu thích giáo dục và muốn có thêm một nguồn thu linh hoạt?</strong></p><p>Chương trình Đại sứ Giáo dục của Galaxy Education dành cho những người muốn kết nối học viên với các chương trình học chất lượng của ICAN, HOCMAI và FUNiX.</p><ul><li>Được đào tạo sản phẩm và kỹ năng tư vấn</li><li>Có công cụ theo dõi đơn hàng và hoa hồng minh bạch</li><li>Làm việc linh hoạt, kết hợp cùng công việc hiện tại</li></ul><p>👉 Nhắn mình để được hướng dẫn đăng ký mã Đại sứ.</p>",
+    "image_url": "",
+    "extra_image_url": "",
+    "video_url": "",
+    "created_at": "2026-12-01T09:00:00"
+  },
+  {
+    "id": "ct-rc-002",
+    "campaign_id": "",
+    "section": "recruitment",
+    "title": "Lộ trình 4 bước để bắt đầu làm Đại sứ",
+    "category": "article",
+    "target": "all",
+    "content_html": "<p><strong>4 bước để bắt đầu:</strong></p><ul><li>Bước 1: Đăng ký mã Đại sứ qua link giới thiệu</li><li>Bước 2: Học nhanh các sản phẩm của ICAN, HOCMAI, FUNiX</li><li>Bước 3: Chia sẻ link và mã QR cá nhân đến người quen</li><li>Bước 4: Tạo đơn trên cổng Đại sứ và theo dõi hoa hồng</li></ul><p>Cần hỗ trợ, hãy liên hệ người đã giới thiệu bạn.</p>",
+    "image_url": "",
+    "extra_image_url": "",
+    "video_url": "",
+    "created_at": "2026-12-02T09:00:00"
   }
 ]
