@@ -13,5 +13,5 @@ button{background:#2563eb;color:#fff;border:0;cursor:pointer}#err{color:#dc2626;
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();
 const d=Object.fromEntries(new FormData(e.target));
 const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
-if(r.ok)location.href='/admin/';else document.getElementById('err').textContent=(await r.json()).error||'Lỗi';};
+if(r.ok){const n=new URLSearchParams(location.search).get('next')||'';location.href=/^\/admin\/[\w\-./]*(\?[^#]*)?(#.*)?$/.test(n)&&!n.includes('//')&&!n.includes('login.html')?n:'/admin/';}else document.getElementById('err').textContent=(await r.json()).error||'Lỗi';};
 </script></body></html>
