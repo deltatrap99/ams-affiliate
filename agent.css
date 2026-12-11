@@ -182,3 +182,6 @@ nav.tabs .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;he
 .item .mid{min-width:0}.item .mid span{overflow-wrap:anywhere}.card{min-width:0}
 .toolbar{max-width:100%}.chips{max-width:100%;min-width:0}
 .content{grid-template-columns:minmax(0,1fr)}
+
+/* Số trong thẻ KPI tự co theo bề rộng thẻ, không bị cắt ở cửa sổ hẹp */
+.kpi{container-type:inline-size}.kpi .v{white-space:nowrap;font-size:clamp(15px,13cqw,24px)}
