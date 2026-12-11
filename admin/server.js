@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = 3000;
@@ -9,7 +10,7 @@ const PORT = 3000;
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
-app.use(cors());
+app.use(cors({ origin: false }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
@@ -35,6 +36,71 @@ function writeJSON(file, data) {
   const filePath = path.join(DATA_DIR, file);
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
 }
+
+
+// ---------------------------------------------------------------------------
+// Auth – scrypt password hashes + in-memory sessions (HttpOnly cookie)
+// ---------------------------------------------------------------------------
+const SESSION_TTL = 8 * 3600 * 1000;
+const sessions = new Map(); // token -> { adminId, expires }
+
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${crypto.scryptSync(pw, salt, 64).toString('hex')}`;
+}
+function verifyPassword(pw, stored) {
+  const [alg, salt, hash] = String(stored || '').split('$');
+  if (alg !== 'scrypt' || !salt || !hash) return false;
+  const a = Buffer.from(hash, 'hex');
+  const b = crypto.scryptSync(String(pw), salt, 64);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+// One-off migration: hash any plaintext password found in admins.json
+(function migrateAdmins() {
+  const admins = readJSON('admins.json');
+  let changed = false;
+  for (const a of admins) {
+    if (a.password) { a.password_hash = hashPassword(a.password); delete a.password; changed = true; }
+  }
+  if (changed) { writeJSON('admins.json', admins); console.log('🔐 Đã băm mật khẩu admin (scrypt).'); }
+})();
+
+const publicAdmin = (a) => { const { password, password_hash, ...rest } = a; return rest; };
+const parseCookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, v.join('=')]));
+function currentAdmin(req) {
+  const s = sessions.get(parseCookies(req).ams_session);
+  if (!s || s.expires < Date.now()) return null;
+  return readJSON('admins.json').find((a) => a.id === s.adminId) || null;
+}
+function requireAuth(req, res, next) {
+  const admin = currentAdmin(req);
+  if (!admin) return res.status(401).json({ error: 'Cần đăng nhập' });
+  req.admin = admin;
+  next();
+}
+const attempts = new Map();
+app.post('/api/auth/login', (req, res) => {
+  const key = req.ip;
+  const rec = attempts.get(key) || { n: 0, t: Date.now() };
+  if (Date.now() - rec.t > 15 * 60000) { rec.n = 0; rec.t = Date.now(); }
+  if (rec.n >= 10) return res.status(429).json({ error: 'Thử lại sau ít phút' });
+  const { username, password } = req.body || {};
+  const admin = readJSON('admins.json').find((a) => a.username === username);
+  if (!admin || !verifyPassword(password, admin.password_hash)) {
+    rec.n++; attempts.set(key, rec);
+    return res.status(401).json({ error: 'Sai tài khoản hoặc mật khẩu' });
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(token, { adminId: admin.id, expires: Date.now() + SESSION_TTL });
+  res.setHeader('Set-Cookie', `ams_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_TTL / 1000}`);
+  res.json(publicAdmin(admin));
+});
+app.post('/api/auth/logout', (req, res) => {
+  sessions.delete(parseCookies(req).ams_session);
+  res.setHeader('Set-Cookie', 'ams_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+  res.json({ ok: true });
+});
+app.get('/api/auth/me', requireAuth, (req, res) => res.json(publicAdmin(req.admin)));
 
 // ---------------------------------------------------------------------------
 // Generic CRUD factory
@@ -117,6 +183,20 @@ function createCRUDRoutes(router, resourceName, dataFile) {
 // ---------------------------------------------------------------------------
 const apiRouter = express.Router();
 
+// Never expose password hashes; hash on write
+apiRouter.use('/admins', (req, res, next) => {
+  const send = res.json.bind(res);
+  res.json = (b) => send(Array.isArray(b) ? b.map(publicAdmin) : b && b.item ? { ...b, item: publicAdmin(b.item) } : b && b.id ? publicAdmin(b) : b);
+  if (['POST', 'PUT'].includes(req.method) && req.body) {
+    if (req.admin.role !== 'root') return res.status(403).json({ error: 'Chỉ root được quản lý admin' });
+    const pw = req.body.password; delete req.body.password; delete req.body.password_hash;
+    if (pw) req.body.password_hash = hashPassword(pw);
+    else if (req.method === 'PUT') { const ex = readJSON('admins.json').find((a) => a.id === req.params.id || req.path.endsWith(a.id)); if (ex) req.body.password_hash = ex.password_hash; }
+  }
+  if (req.method === 'DELETE' && req.admin.role !== 'root') return res.status(403).json({ error: 'Chỉ root được quản lý admin' });
+  next();
+});
+
 createCRUDRoutes(apiRouter, 'campaigns', 'campaigns.json');
 createCRUDRoutes(apiRouter, 'leads', 'leads.json');
 createCRUDRoutes(apiRouter, 'affiliates', 'affiliates.json');
@@ -154,7 +234,12 @@ apiRouter.patch('/leads/:id/status', (req, res) => {
   }
 });
 
-app.use('/api', apiRouter);
+const PUBLIC_READ = /^\/(campaigns|contents)(\/[^/]+)?$/;
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/auth/')) return next();
+  if (req.method === 'GET' && PUBLIC_READ.test(req.path)) return next();
+  return requireAuth(req, res, next);
+}, apiRouter);
 
 // ---------------------------------------------------------------------------
 // Static files

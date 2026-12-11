@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đăng nhập AMS Admin</title>
+<style>body{font-family:Inter,system-ui,sans-serif;background:#f1f5f9;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#fff;padding:32px;border-radius:12px;box-shadow:0 4px 24px #0001;width:320px;display:grid;gap:12px}
+input,button{padding:10px 12px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer}#err{color:#dc2626;font-size:13px;min-height:16px}</style></head>
+<body><form id="f"><h2 style="margin:0">AMS Admin</h2>
+<input name="username" placeholder="Tài khoản" required autofocus>
+<input name="password" type="password" placeholder="Mật khẩu" required>
+<div id="err"></div><button>Đăng nhập</button></form>
+<script>
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();
+const d=Object.fromEntries(new FormData(e.target));
+const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+if(r.ok)location.href='/admin/';else document.getElementById('err').textContent=(await r.json()).error||'Lỗi';};
+</script></body></html>
