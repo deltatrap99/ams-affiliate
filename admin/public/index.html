@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AMS Admin — Dashboard</title>
+  <title>AMS Admin - Tổng quan</title>
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,7 +52,7 @@
   <div class="header-left">
     <div class="header-breadcrumb">
       <i class="fas fa-home" style="font-size:11px; margin-right:4px; opacity:.5"></i>
-      Admin / <span>Dashboard</span>
+      Admin / <span>Tổng quan</span>
     </div>
   </div>
   <div class="header-right">
@@ -69,245 +69,122 @@
 
 <!-- MAIN CONTENT -->
 <main class="admin-main">
-  <!-- Page Header -->
-  <div class="page-header ani ani-1">
-    <div>
-      <h1 class="page-title">Dashboard</h1>
-      <p class="page-sub">Tổng quan hệ thống Affiliate Management</p>
+  <section class="db-hero ani ani-1">
+    <div class="db-hi">
+      <small id="db-date"></small>
+      <h1 id="db-hello">Xin chào</h1>
+      <p>Tổng quan vận hành mạng lưới Đại sứ và doanh thu bán hàng của bạn hôm nay.</p>
     </div>
-    <div style="display:flex;gap:10px">
-      <button class="btn btn-primary" onclick="location.href='campaigns.html'">
-        <i class="fas fa-plus"></i> Thêm chiến dịch
-      </button>
-      <button class="btn btn-outline" onclick="location.href='leads.html'">
-        <i class="fas fa-check-double"></i> Duyệt Lead
-      </button>
+    <div class="db-acts">
+      <a class="btn btn-primary" href="orders.html"><i class="fas fa-plus"></i> Tạo đơn hàng</a>
+      <a class="btn btn-outline" href="leads.html"><i class="fas fa-check-double"></i> Duyệt lead</a>
+      <a class="btn btn-outline" href="notify.html"><i class="fas fa-paper-plane"></i> Gửi thông báo</a>
     </div>
+  </section>
+
+  <div class="db-kpis ani ani-2" id="db-kpis">
+    <div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div>
   </div>
 
-  <!-- KPI Cards -->
-  <div class="kpi-grid ani ani-2">
-    <div class="kpi-card blue">
-      <div class="kpi-card-head">
-        <div class="kpi-label">Tổng chiến dịch</div>
-        <div class="kpi-icon"><i class="fas fa-bullhorn"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-campaigns">—</div>
-      <div class="kpi-change">Đang hoạt động: <span class="up" id="kpi-active-campaigns">—</span></div>
-    </div>
-
-    <div class="kpi-card green">
-      <div class="kpi-card-head">
-        <div class="kpi-label">Tổng Lead</div>
-        <div class="kpi-icon"><i class="fas fa-users"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-leads">—</div>
-      <div class="kpi-change">Hôm nay: <span class="up" id="kpi-leads-today">—</span></div>
-    </div>
-
-    <div class="kpi-card orange">
-      <div class="kpi-card-head">
-        <div class="kpi-label">Tổng doanh thu</div>
-        <div class="kpi-icon"><i class="fas fa-coins"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-revenue">—</div>
-      <div class="kpi-change">Từ lead hợp lệ</div>
-    </div>
-
-    <div class="kpi-card purple">
-      <div class="kpi-card-head">
-        <div class="kpi-label">Tổng Affiliate</div>
-        <div class="kpi-icon"><i class="fas fa-handshake"></i></div>
-      </div>
-      <div class="kpi-value" id="kpi-affiliates">—</div>
-      <div class="kpi-change">Đang hoạt động</div>
-    </div>
+  <div class="db-row ani ani-3">
+    <div class="card db-card"><div class="card-header"><div class="card-title"><i class="fas fa-chart-column" style="color:var(--blue)"></i> Doanh thu 14 ngày gần nhất</div><span class="db-sub" id="db-bar-sum"></span></div>
+      <div class="card-body"><div id="db-bars" class="sk sk-chart"></div></div></div>
+    <div class="card db-card"><div class="card-header"><div class="card-title"><i class="fas fa-chart-pie" style="color:var(--purple)"></i> Doanh thu theo thương hiệu</div></div>
+      <div class="card-body"><div id="db-donut" class="sk sk-chart"></div></div></div>
   </div>
 
-  <!-- Two Column: Recent Leads + Quick Stats -->
-  <div class="two-col ani ani-3">
-    <!-- Recent Leads Table -->
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--blue)"></i> Lead gần đây</div>
-        <a href="leads.html" class="btn btn-sm btn-outline">Xem tất cả <i class="fas fa-arrow-right" style="font-size:10px"></i></a>
-      </div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap">
-          <table class="data-table" id="recent-leads-table">
-            <thead>
-              <tr>
-                <th>Lead</th>
-                <th>Chiến dịch</th>
-                <th>Trạng thái</th>
-                <th>Giá trị</th>
-                <th>Ngày</th>
-              </tr>
-            </thead>
-            <tbody id="recent-leads-body">
-              <tr><td colspan="5" class="loading-overlay"><span class="spinner"></span> Đang tải...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Quick Stats -->
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title"><i class="fas fa-chart-pie" style="color:var(--purple)"></i> Thống kê nhanh</div>
-      </div>
-      <div class="card-body">
-        <div id="quick-stats" style="display:flex;flex-direction:column;gap:14px">
-          <div class="quick-stat-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--txt2)">Lead hợp lệ</span>
-              <span style="font-size:14px;font-weight:800;color:var(--green-dk)" id="stat-valid">—</span>
-            </div>
-            <div style="height:6px;background:var(--border-lt);border-radius:4px;overflow:hidden">
-              <div id="bar-valid" style="height:100%;background:linear-gradient(90deg,var(--green),#34d399);border-radius:4px;width:0%;transition:width 1s ease"></div>
-            </div>
-          </div>
-          <div class="quick-stat-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--txt2)">Lead chờ duyệt</span>
-              <span style="font-size:14px;font-weight:800;color:var(--yellow-dk)" id="stat-pending">—</span>
-            </div>
-            <div style="height:6px;background:var(--border-lt);border-radius:4px;overflow:hidden">
-              <div id="bar-pending" style="height:100%;background:linear-gradient(90deg,var(--yellow),#fbbf24);border-radius:4px;width:0%;transition:width 1s ease"></div>
-            </div>
-          </div>
-          <div class="quick-stat-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span style="font-size:12px;font-weight:600;color:var(--txt2)">Lead bị loại</span>
-              <span style="font-size:14px;font-weight:800;color:var(--red-dk)" id="stat-rejected">—</span>
-            </div>
-            <div style="height:6px;background:var(--border-lt);border-radius:4px;overflow:hidden">
-              <div id="bar-rejected" style="height:100%;background:linear-gradient(90deg,var(--red),#f87171);border-radius:4px;width:0%;transition:width 1s ease"></div>
-            </div>
-          </div>
-        </div>
-
-        <div style="margin-top:24px;padding-top:18px;border-top:1px dashed var(--border)">
-          <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px">Hành động nhanh</div>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <a href="campaigns.html" class="btn btn-sm btn-outline" style="justify-content:flex-start">
-              <i class="fas fa-plus" style="color:var(--blue)"></i> Thêm chiến dịch mới
-            </a>
-            <a href="leads.html" class="btn btn-sm btn-outline" style="justify-content:flex-start">
-              <i class="fas fa-check-double" style="color:var(--green)"></i> Duyệt Lead chờ xử lý
-            </a>
-          </div>
-        </div>
-      </div>
+  <div class="db-row ani ani-4">
+    <div class="card db-card"><div class="card-header"><div class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--blue)"></i> Đơn hàng gần đây</div><a href="orders.html" class="btn btn-sm btn-outline">Xem tất cả <i class="fas fa-arrow-right" style="font-size:10px"></i></a></div>
+      <div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table db-tbl"><thead><tr><th>Đơn hàng</th><th>Đại sứ</th><th>Sản phẩm</th><th>Trạng thái</th><th class="db-r">Giá trị</th></tr></thead><tbody id="db-orders"><tr><td colspan="5" class="loading-overlay"><span class="spinner"></span> Đang tải...</td></tr></tbody></table></div></div></div>
+    <div class="db-col">
+      <div class="card db-card"><div class="card-header"><div class="card-title"><i class="fas fa-bell" style="color:var(--yellow-dk)"></i> Cần xử lý</div></div><div class="card-body" id="db-todo"><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>
+      <div class="card db-card"><div class="card-header"><div class="card-title"><i class="fas fa-heart-pulse" style="color:var(--green-dk)"></i> Sức khoẻ mạng lưới</div></div><div class="card-body" id="db-layers"><div class="sk sk-line"></div><div class="sk sk-line"></div></div></div>
     </div>
   </div>
-
 </main>
 
 <script src="admin.js"></script>
 <script>
-// === Dashboard Data Loading ===
-document.addEventListener('DOMContentLoaded', async () => {
-  await loadDashboard();
-});
+const $ = (id) => document.getElementById(id);
+const BR = { icanconnect: ['ICAN', '#2563eb'], hocmai: ['HOCMAI', '#16a34a'], funix: ['FUNIX', '#ea580c'] };
+const LAYERS = { new: ['New', '#60a5fa'], core: ['Core', '#22c55e'], at_risk: ['At-risk', '#f59e0b'], inactive: ['Inactive', '#94a3b8'], churned: ['Churned', '#ef4444'] };
+const ST = { paid: ['Đã thanh toán', 'badge-valid'], deposited: ['Đã cọc', 'badge-pending'], cancelled: ['Đã huỷ', 'badge-rejected'], expired: ['Hết hạn', 'badge-rejected'] };
+const vnd = (n) => formatCurrency(n || 0);
+const dayKey = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-async function loadDashboard() {
-  try {
-    const [campaigns, leads, affiliatesRes] = await Promise.allSettled([
-      apiGet('/campaigns'),
-      apiGet('/leads'),
-      apiGet('/affiliates')
-    ]);
-
-    const campaignList = campaigns.status === 'fulfilled' ? campaigns.value : [];
-    const leadList = leads.status === 'fulfilled' ? leads.value : [];
-    const affiliateList = affiliatesRes.status === 'fulfilled' ? affiliatesRes.value : [];
-
-    // Map campaign IDs to names
-    const campaignMap = {};
-    campaignList.forEach(c => campaignMap[c.id] = c.name);
-
-    // KPI: Campaigns
-    document.getElementById('kpi-campaigns').textContent = campaignList.length;
-    const activeCampaigns = campaignList.filter(c => c.status === 'active').length;
-    document.getElementById('kpi-active-campaigns').textContent = activeCampaigns;
-
-    // KPI: Leads
-    document.getElementById('kpi-leads').textContent = leadList.length;
-    const today = new Date().toISOString().split('T')[0];
-    const leadsToday = leadList.filter(l => l.created_at && l.created_at.startsWith(today)).length;
-    document.getElementById('kpi-leads-today').textContent = `+${leadsToday}`;
-
-    // KPI: Revenue
-    const totalRevenue = leadList
-      .filter(l => l.status === 'valid')
-      .reduce((sum, l) => sum + (l.order_value || 0), 0);
-    document.getElementById('kpi-revenue').innerHTML = formatCompact(totalRevenue) + ' <span class="unit">₫</span>';
-
-    // KPI: Affiliates
-    document.getElementById('kpi-affiliates').textContent = affiliateList.length || '—';
-
-    // Quick stats
-    const validLeads = leadList.filter(l => l.status === 'valid').length;
-    const pendingLeads = leadList.filter(l => l.status === 'new').length;
-    const rejectedLeads = leadList.filter(l => l.status === 'rejected').length;
-    const totalLeads = leadList.length || 1;
-
-    document.getElementById('stat-valid').textContent = validLeads;
-    document.getElementById('stat-pending').textContent = pendingLeads;
-    document.getElementById('stat-rejected').textContent = rejectedLeads;
-
-    setTimeout(() => {
-      document.getElementById('bar-valid').style.width = (validLeads / totalLeads * 100) + '%';
-      document.getElementById('bar-pending').style.width = (pendingLeads / totalLeads * 100) + '%';
-      document.getElementById('bar-rejected').style.width = (rejectedLeads / totalLeads * 100) + '%';
-    }, 300);
-
-    // Recent Leads Table (last 5)
-    const recentLeads = leadList.slice(-5).reverse();
-    const tbody = document.getElementById('recent-leads-body');
-
-    if (recentLeads.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><i class="fas fa-inbox"></i><p>Chưa có lead nào</p></td></tr>';
-    } else {
-      tbody.innerHTML = recentLeads.map(lead => {
-        const statusClass = {
-          'new': 'badge-new',
-          'valid': 'badge-valid',
-          'rejected': 'badge-rejected'
-        }[lead.status] || 'badge-pending';
-
-        const statusText = {
-          'new': 'Mới',
-          'valid': 'Hợp lệ',
-          'rejected': 'Bị loại'
-        }[lead.status] || lead.status;
-
-        return `
-          <tr>
-            <td class="bold">
-              ${lead.name || '—'}
-              <div class="sub">${lead.phone || ''}</div>
-            </td>
-            <td>${campaignMap[lead.campaign_id] || 'N/A'}</td>
-            <td><span class="badge-status ${statusClass}">${statusText}</span></td>
-            <td>${lead.order_value ? formatCurrency(lead.order_value) : '—'}</td>
-            <td style="font-size:12px;color:var(--txt3)">${formatDate(lead.created_at)}</td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-  } catch (err) {
-    console.error('Dashboard load error:', err);
-    showToast('Không thể tải dữ liệu dashboard', 'error');
-  }
+function kpi(cls, icon, label, value, foot) {
+  return `<div class="kpi-card ${cls}"><div class="kpi-card-head"><div class="kpi-label">${label}</div><div class="kpi-icon"><i class="fas ${icon}"></i></div></div><div class="kpi-value">${value}</div><div class="kpi-change">${foot}</div></div>`;
 }
-
-function handleLogout() {
-  adminLogout();
+function barChart(days) {
+  const W = 640, H = 220, pl = 8, pr = 8, pt = 14, pb = 28, max = Math.max(1, ...days.map((d) => d.v));
+  const bw = (W - pl - pr) / days.length, gap = Math.min(10, bw * 0.28);
+  const bars = days.map((d, i) => {
+    const h = Math.max(d.v ? 3 : 0, (d.v / max) * (H - pt - pb)), x = pl + i * bw + gap / 2, y = H - pb - h, w = bw - gap;
+    return `<g class="bar"><rect x="${x}" y="${pt}" width="${w}" height="${H - pt - pb}" fill="transparent"/><rect class="bf" x="${x}" y="${y}" width="${w}" height="${h}" rx="5" style="--d:${i * 25}ms"/><text x="${x + w / 2}" y="${H - 9}" text-anchor="middle" class="ax">${d.l}</text><title>${d.l}: ${vnd(d.v)} (${d.n} đơn)</title></g>`;
+  }).join('');
+  const grid = [0.5, 1].map((f) => `<line x1="${pl}" x2="${W - pr}" y1="${H - pb - f * (H - pt - pb)}" y2="${H - pb - f * (H - pt - pb)}" class="gl"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="db-svg" role="img" aria-label="Doanh thu 14 ngày gần nhất">${grid}${bars}</svg>`;
 }
+function donut(rows, total) {
+  const R = 62, C = 2 * Math.PI * R; let off = 0;
+  const arcs = rows.map((r) => { const f = total ? r.revenue / total : 0, len = f * C, el = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${r.color}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${r.name}: ${vnd(r.revenue)}</title></circle>`; off += len; return el; }).join('');
+  const leg = rows.map((r) => `<li><i style="background:${r.color}"></i><span>${r.name}</span><b>${total ? Math.round((r.revenue / total) * 100) : 0}%</b><em>${formatCompact(r.revenue)}</em></li>`).join('');
+  return `<div class="db-donut"><svg viewBox="0 0 160 160" width="160" height="160"><circle r="${R}" cx="80" cy="80" fill="none" stroke="#eef1f6" stroke-width="22"/>${arcs}<text x="80" y="76" text-anchor="middle" class="dn-n">${formatCompact(total)}</text><text x="80" y="94" text-anchor="middle" class="dn-l">tổng doanh thu</text></svg><ul>${leg}</ul></div>`;
+}
+async function get(u) { try { return await apiGet(u); } catch { return null; } }
+
+(async function () {
+  const now = new Date();
+  $('db-date').textContent = now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  fetch('/api/auth/me').then((r) => r.json()).then((m) => { $('db-hello').textContent = 'Xin chào, ' + (m.name || 'Admin'); }).catch(() => {});
+
+  const [orders, agents, rev, leads] = await Promise.all([get('/v2/orders?size=200'), get('/v2/agents?size=200'), get('/v2/reports/revenue-by-group'), get('/leads')]);
+  const items = (orders && orders.items) || [], agentItems = (agents && agents.items) || [], counts = (agents && agents.counts) || {};
+  const total = rev && rev.total ? rev.total : { orders: 0, revenue: 0, commission: 0 };
+  const monthKey = dayKey(now).slice(0, 7);
+  const monthRev = items.filter((o) => (o.paid_at || o.created_at || '').startsWith(monthKey) && o.status !== 'cancelled').reduce((s, o) => s + (o.paid_amount || 0), 0);
+  const deposited = items.filter((o) => o.status === 'deposited');
+  const newLeads = (leads || []).filter((l) => l.status === 'new');
+  const nAgents = (agents && agents.total) || agentItems.length;
+  const active = counts.core || 0;
+
+  $('db-kpis').classList.remove('sk');
+  $('db-kpis').innerHTML =
+    kpi('blue', 'fa-coins', 'Doanh thu đơn hàng', `${formatCompact(total.revenue)} <span class="unit">₫</span>`, `${total.orders || 0} đơn, tháng này <span class="up">${formatCompact(monthRev)}</span>`) +
+    kpi('green', 'fa-hand-holding-dollar', 'Hoa hồng ước tính', `${formatCompact(total.commission)} <span class="unit">₫</span>`, 'Theo bảng hoa hồng hiện hành') +
+    kpi('purple', 'fa-handshake', 'Đại sứ và đối tác', nAgents, `Đang hoạt động (Core): <span class="up">${active}</span>`) +
+    kpi('orange', 'fa-list-check', 'Cần xử lý', deposited.length + newLeads.length, `${deposited.length} đơn chờ hoàn tất cọc, ${newLeads.length} lead chờ duyệt`);
+
+  // Doanh thu 14 ngày
+  const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); days.push({ k: dayKey(d), l: String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'), v: 0, n: 0 }); }
+  const dm = Object.fromEntries(days.map((d) => [d.k, d]));
+  items.forEach((o) => { if (o.status === 'cancelled') return; const t = dm[(o.paid_at || o.created_at || '').slice(0, 10)]; if (t) { t.v += o.paid_amount || 0; t.n++; } });
+  const sum14 = days.reduce((s, d) => s + d.v, 0);
+  $('db-bars').classList.remove('sk', 'sk-chart'); $('db-bars').innerHTML = sum14 ? barChart(days) : '<div class="empty-state"><i class="fas fa-chart-column"></i><p>Chưa có doanh thu trong 14 ngày gần nhất</p></div>';
+  $('db-bar-sum').textContent = sum14 ? 'Tổng ' + vnd(sum14) : '';
+
+  // Theo thương hiệu
+  const rows = ((rev && rev.rows) || []).map((r) => ({ name: (BR[r.group] || [r.group])[0], color: (BR[r.group] || [0, '#94a3b8'])[1], revenue: r.revenue }));
+  $('db-donut').classList.remove('sk', 'sk-chart'); $('db-donut').innerHTML = total.revenue ? donut(rows, total.revenue) : '<div class="empty-state"><i class="fas fa-chart-pie"></i><p>Chưa có doanh thu</p></div>';
+
+  // Đơn hàng gần đây
+  const recent = items.slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 6);
+  $('db-orders').innerHTML = recent.length ? recent.map((o) => { const st = ST[o.status] || [o.status, 'badge-pending']; return `<tr><td class="bold">${escapeHtml(o.id)}<div class="sub">${escapeHtml((o.customer && o.customer.name) || '')} ${formatDate(o.created_at)}</div></td><td>${escapeHtml(o.agent_code || '')}</td><td>${escapeHtml(o.product_name || '')}<div class="sub">${escapeHtml((BR[o.product_group] || [''])[0])}</div></td><td><span class="badge-status ${st[1]}">${st[0]}</span></td><td class="db-r bold">${vnd(o.amount)}</td></tr>`; }).join('') : '<tr><td colspan="5" class="empty-state"><i class="fas fa-inbox"></i><p>Chưa có đơn hàng nào</p></td></tr>';
+
+  // Cần xử lý
+  const todo = [
+    [deposited.length, 'fa-hourglass-half', 'Đơn đã cọc, chờ hoàn tất thanh toán', 'orders.html', '#f59e0b'],
+    [newLeads.length, 'fa-user-check', 'Lead mới chờ duyệt', 'leads.html', '#2563eb'],
+    [counts.at_risk || 0, 'fa-triangle-exclamation', 'Đại sứ At-risk cần chăm sóc', 'agents.html', '#ef4444'],
+  ];
+  $('db-todo').innerHTML = todo.map(([n, ic, t, href, col]) => `<a class="todo ${n ? '' : 'zero'}" href="${href}"><span class="ti" style="color:${col};background:${col}1a"><i class="fas ${ic}"></i></span><span class="tt">${t}</span><b>${n}</b><i class="fas fa-chevron-right tc"></i></a>`).join('');
+
+  // Status Layer
+  const tot = Object.values(counts).reduce((s, n) => s + n, 0) || 1;
+  $('db-layers').innerHTML = Object.entries(LAYERS).map(([k, [l, col]]) => { const n = counts[k] || 0; return `<div class="ly"><div><span>${l}</span><b>${n}</b></div><div class="ly-b"><i style="width:${(n / tot) * 100}%;background:${col}"></i></div></div>`; }).join('');
+})();
+
+function handleLogout() { adminLogout(); }
 </script>
 </body>
 </html>

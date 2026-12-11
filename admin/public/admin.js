@@ -339,23 +339,34 @@ function debounce(fn, delay = 300) {
    Admin shell: shared sidebar, header user, mobile menu
    ============================================ */
 const ADMIN_NAV = [
-  { href: 'index.html', icon: 'fa-gauge-high', label: 'Dashboard', perm: null },
-  { href: 'campaigns.html', icon: 'fa-bullhorn', label: 'Chiến dịch', perm: 'campaigns' },
-  { href: 'registrations.html', icon: 'fa-clipboard-check', label: 'Đăng ký chiến dịch', perm: 'campaigns' },
-  { href: 'leads.html', icon: 'fa-users-viewfinder', label: 'Lead & Đơn hàng', perm: 'leads' },
-  { href: 'agents.html', icon: 'fa-handshake', label: 'Đại sứ & Đối tác', perm: 'agents' },
-  { href: 'orders.html', icon: 'fa-receipt', label: 'Đơn hàng', perm: 'orders' },
-  { href: 'contacts.html', icon: 'fa-address-book', label: 'Kho Contact', perm: 'agents' },
-  { href: 'new-agents.html', icon: 'fa-user-plus', label: 'Dashboard New Agent', perm: 'agents' },
-  { href: 'org.html', icon: 'fa-sitemap', label: 'Org Chart', perm: 'agents' },
-  { href: 'reports.html', icon: 'fa-chart-column', label: 'Báo cáo & Leader Board', perm: 'agents' },
-  { href: 'notify.html', icon: 'fa-paper-plane', label: 'Trung tâm thông báo', perm: 'agents' },
-  { href: 'library.html', icon: 'fa-book-open', label: 'Thư viện bán hàng', perm: 'content' },
-  { href: 'content.html', icon: 'fa-photo-film', label: 'Nội dung', perm: 'content' },
-  { href: 'portal.html', icon: 'fa-mobile-screen-button', label: 'Cổng Đại sứ', perm: 'content' },
-  { label: 'Hệ thống' },
-  { href: 'settings.html', icon: 'fa-gear', label: 'Cài đặt & Phân quyền', perm: 'root' },
+  { href: 'index.html', icon: 'fa-gauge-high', label: 'Tổng quan', perm: null, solo: true },
+  { group: 'ban-hang', label: 'Bán hàng', icon: 'fa-receipt', items: [
+    { href: 'orders.html', icon: 'fa-receipt', label: 'Đơn hàng', perm: 'orders' },
+    { href: 'leads.html', icon: 'fa-users-viewfinder', label: 'Lead và đơn hàng', perm: 'leads' },
+    { href: 'reports.html', icon: 'fa-chart-column', label: 'Báo cáo và xếp hạng', perm: 'agents' },
+  ] },
+  { group: 'dai-su', label: 'Mạng lưới Đại sứ', icon: 'fa-handshake', items: [
+    { href: 'agents.html', icon: 'fa-handshake', label: 'Đại sứ và đối tác', perm: 'agents' },
+    { href: 'new-agents.html', icon: 'fa-user-plus', label: 'Đại sứ mới', perm: 'agents' },
+    { href: 'org.html', icon: 'fa-sitemap', label: 'Sơ đồ tổ chức', perm: 'agents' },
+    { href: 'contacts.html', icon: 'fa-address-book', label: 'Kho contact', perm: 'agents' },
+  ] },
+  { group: 'noi-dung', label: 'Chiến dịch và nội dung', icon: 'fa-bullhorn', items: [
+    { href: 'campaigns.html', icon: 'fa-bullhorn', label: 'Chiến dịch', perm: 'campaigns' },
+    { href: 'registrations.html', icon: 'fa-clipboard-check', label: 'Đăng ký chiến dịch', perm: 'campaigns' },
+    { href: 'notify.html', icon: 'fa-paper-plane', label: 'Trung tâm thông báo', perm: 'agents' },
+    { href: 'library.html', icon: 'fa-book-open', label: 'Thư viện bán hàng', perm: 'content' },
+    { href: 'content.html', icon: 'fa-photo-film', label: 'Nội dung', perm: 'content' },
+    { href: 'portal.html', icon: 'fa-mobile-screen-button', label: 'Cổng Đại sứ', perm: 'content' },
+  ] },
+  { group: 'he-thong', label: 'Hệ thống', icon: 'fa-gear', items: [
+    { href: 'settings.html', icon: 'fa-gear', label: 'Cài đặt và phân quyền', perm: 'root' },
+  ] },
 ];
+/* Tuỳ chọn giao diện sidebar (thu nhỏ thành icon, nhóm đang đóng) lưu ở localStorage */
+const adminUI = (() => { try { return JSON.parse(localStorage.getItem('ams_admin_ui')) || {}; } catch { return {}; } })();
+const saveAdminUI = () => { try { localStorage.setItem('ams_admin_ui', JSON.stringify(adminUI)); } catch { /* ignore */ } };
+document.documentElement.classList.toggle('rail', !!adminUI.rail);
 
 async function initAdminShell() {
   const sidebar = document.querySelector('.admin-sidebar');
@@ -371,14 +382,30 @@ async function initAdminShell() {
   const perms = me.permissions || [];
   const can = (p) => !p || me.role === 'root' || perms.includes('all') || perms.includes(p);
   const current = location.pathname.split('/').pop() || 'index.html';
-  const items = ADMIN_NAV.filter((i) => i.label === 'Hệ thống' ? can('root') : (i.perm === 'root' ? me.role === 'root' : can(i.perm)));
+  const okItem = (i) => (i.perm === 'root' ? me.role === 'root' : can(i.perm));
+  const isCur = (h) => current === h || (current === '' && h === 'index.html');
+  const closed = new Set(adminUI.closed || []);
+  const link = (i) => `<a href="${i.href}" class="sidebar-item${isCur(i.href) ? ' active' : ''}" title="${i.label}"><i class="fas ${i.icon}"></i><span class="si-t">${i.label}</span></a>`;
+  const groups = ADMIN_NAV.map((g) => {
+    if (g.solo) return okItem(g) ? `<div class="sg-solo">${link(g)}</div>` : '';
+    const its = g.items.filter(okItem);
+    if (!its.length) return '';
+    const hasActive = its.some((i) => isCur(i.href));
+    const open = hasActive || !closed.has(g.group);
+    return `<div class="sg${open ? ' open' : ''}" data-g="${g.group}"><button class="sg-h" type="button" aria-expanded="${open}" title="${g.label}"><i class="fas ${g.icon} sg-i"></i><span class="si-t">${g.label}</span><i class="fas fa-chevron-down sg-c"></i></button><div class="sg-b"><div class="sg-in">${its.map(link).join('')}</div></div></div>`;
+  }).join('');
 
-  // Rebuild the whole sidebar so pages with broken/partial markup render identically
-  sidebar.innerHTML = `<div class="sidebar-logo"><div class="sidebar-logo-icon">AMS</div><div class="sidebar-logo-text">AMS Admin<small>Affiliate Management</small></div></div><nav class="sidebar-nav"></nav><div class="sidebar-footer"><div class="sidebar-footer-info">AMS Admin v1.0, © 2026</div></div>`;
+  // Dựng lại toàn bộ sidebar để mọi trang hiển thị giống nhau
+  sidebar.innerHTML = `<div class="sidebar-logo"><div class="sidebar-logo-icon">AMS</div><div class="sidebar-logo-text">AMS Admin<small>Quản trị Đại sứ</small></div><button class="rail-btn" type="button" aria-label="Thu gọn hoặc mở rộng menu" title="Thu gọn hoặc mở rộng menu"><i class="fas fa-angles-left"></i></button></div><nav class="sidebar-nav">${groups}</nav><div class="sidebar-footer"><div class="sidebar-footer-info">AMS 2.0 © 2026</div></div>`;
   const nav = sidebar.querySelector('.sidebar-nav');
-  nav.innerHTML = items.map((i) => i.href
-    ? `<a href="${i.href}" class="sidebar-item${(current === i.href || (current === '' && i.href === 'index.html')) ? ' active' : ''}"><i class="fas ${i.icon}"></i> ${i.label}</a>`
-    : `<div class="sidebar-label">${i.label}</div>`).join('');
+  nav.addEventListener('click', (e) => {
+    const h = e.target.closest('.sg-h'); if (!h) return;
+    const g = h.parentElement; const open = !g.classList.contains('open');
+    g.classList.toggle('open', open); h.setAttribute('aria-expanded', open);
+    const set = new Set(adminUI.closed || []); open ? set.delete(g.dataset.g) : set.add(g.dataset.g); adminUI.closed = [...set]; saveAdminUI();
+  });
+  sidebar.querySelector('.rail-btn').onclick = () => { adminUI.rail = !document.documentElement.classList.contains('rail'); document.documentElement.classList.toggle('rail', adminUI.rail); saveAdminUI(); };
+  const act = nav.querySelector('.sidebar-item.active'); if (act) act.scrollIntoView({ block: 'nearest' });
 
   // Header: real user info
   const nameEl = header.querySelector('.header-admin-name');
@@ -400,7 +427,7 @@ async function initAdminShell() {
   const toggle = (open) => { sidebar.classList.toggle('open', open); overlay.classList.toggle('show', open); };
   btn.onclick = () => toggle(!sidebar.classList.contains('open'));
   overlay.onclick = () => toggle(false);
-  nav.addEventListener('click', () => toggle(false));
+  nav.addEventListener('click', (e) => { if (e.target.closest('.sidebar-item')) toggle(false); });
 }
 function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 document.addEventListener('DOMContentLoaded', initAdminShell);
