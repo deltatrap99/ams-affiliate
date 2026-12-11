@@ -260,6 +260,15 @@ function highlightSidebar() {
 // === API Helper ===
 const API_BASE = '/api';
 
+// Redirect to login on 401 and support logout
+const _fetch = window.fetch.bind(window);
+window.fetch = async (...a) => {
+  const r = await _fetch(...a);
+  if (r.status === 401 && !String(a[0]).includes('/auth/')) location.href = '/admin/login.html';
+  return r;
+};
+async function adminLogout() { await _fetch('/api/auth/logout', { method: 'POST' }); location.href = '/admin/login.html'; }
+
 async function apiGet(endpoint) {
   try {
     const res = await fetch(`${API_BASE}${endpoint}`);

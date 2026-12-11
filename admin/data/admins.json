@@ -2,19 +2,23 @@
   {
     "id": "admin-root",
     "username": "admin",
-    "password": "password123",
     "name": "Admin Hệ thống",
     "role": "root",
-    "permissions": ["all"],
-    "created_at": "2026-06-01T00:00:00Z"
+    "permissions": [
+      "all"
+    ],
+    "created_at": "2026-06-01T00:00:00Z",
+    "password_hash": "scrypt$e308571d3ae5bf007b7fd5ffe732b7db$e4149b02b4b55d78fa81341c941f731096d15d9bd633944b72fcf2a6021200df403461d0d038fa815d9ea40e2e6bbe6002fbfa25ba89e45afebd62ea7247bb3f"
   },
   {
     "id": "admin-1782489",
     "username": "content_manager",
-    "password": "content2026",
     "name": "Quản lý Nội dung",
     "role": "sub",
-    "permissions": ["content"],
-    "created_at": "2026-06-25T10:00:00Z"
+    "permissions": [
+      "content"
+    ],
+    "created_at": "2026-06-25T10:00:00Z",
+    "password_hash": "scrypt$fc8a06d395880868fad4b6908ee73269$8a0ff1b714e9d618d1b227b09557c557322527084e0a6f1a45a886bc922a751a0408cd4481a9077f003b6ec44f69f3c40caf4cc34c3af48b46d117a734ed69a3"
   }
 ]

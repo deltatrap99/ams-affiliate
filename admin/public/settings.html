@@ -272,7 +272,7 @@ async function saveAdmin(e) {
   // Don't override password if empty on edit
   if (editingAdminId && !data.password) {
     const existing = admins.find(a => a.id === editingAdminId);
-    data.password = existing.password; // keep old
+    delete data.password; // server keeps the existing hash
   }
 
   try {
