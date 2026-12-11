@@ -8,3 +8,5 @@ admin/data/orders.json
 admin/data/notifications.json
 admin/data/products.json
 admin/data/settings.json
+admin/data/catalog.json
+admin/data/commission_tables.json

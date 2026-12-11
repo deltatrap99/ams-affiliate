@@ -25,7 +25,7 @@ pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS }));
 
 /* Authenticated admin API */
 const api = express.Router();
-api.get('/meta', (_req, res) => res.json({ levels: cfg.LEVELS, groups: cfg.PRODUCT_GROUPS, models: cfg.PARTNER_MODELS, statusLabels: d.STATUS_LABEL, settings: cfg.settings(), products: store.read('products') }));
+api.get('/meta', (_req, res) => res.json({ levels: cfg.LEVELS, groups: cfg.PRODUCT_GROUPS, models: cfg.PARTNER_MODELS, statusLabels: d.STATUS_LABEL, settings: cfg.settings(), catalog: store.read('catalog'), commissionTable: d.commissionTable(new Date().toISOString()) }));
 
 api.get('/agents', can('agents'), wrap((req) => {
   const q = req.query;
@@ -62,7 +62,7 @@ api.post('/orders/:id/cancel', can('orders'), wrap((req) => {
 const csv = (res, name, body) => { res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`); res.send(body); };
 api.get('/export/orders.csv', can('orders'), (req, res) => {
   const r = d.listOrders({ ...req.query, page: 1, size: 100000 });
-  csv(res, 'don-hang', d.toCSV(r.items, [['id', 'Mã đơn'], [(o) => o.customer.name, 'Khách hàng'], [(o) => o.customer.phone, 'SĐT'], [(o) => o.customer.email, 'Email'], ['product_name', 'Sản phẩm'], [(o) => cfg.PRODUCT_GROUPS[o.product_group], 'Nhóm SP'], ['order_type', 'Loại đơn'], ['amount', 'Doanh thu'], ['deposit_amount', 'Tiền cọc'], ['status', 'Trạng thái'], ['voucher', 'Voucher'], ['agent_code', 'Mã đại sứ'], ['created_at', 'Ngày tạo'], ['paid_at', 'Ngày thanh toán'], ['commission_estimated', 'Hoa hồng tạm tính']]));
+  csv(res, 'don-hang', d.toCSV(r.items, [['id', 'Mã đơn'], [(o) => o.customer.name, 'Khách hàng'], [(o) => o.customer.phone, 'SĐT'], [(o) => o.customer.email, 'Email'], ['product_name', 'Sản phẩm'], [(o) => cfg.PRODUCT_GROUPS[o.product_group], 'Nhóm SP'], ['order_type', 'Loại đơn'], ['amount', 'Doanh thu'], ['deposit_amount', 'Tiền cọc'], ['status', 'Trạng thái'], ['voucher', 'Voucher'], ['agent_code', 'Mã đại sứ'], ['created_at', 'Ngày tạo'], ['paid_at', 'Ngày thanh toán'], ['line_name', 'Dòng SP'], ['commission_rate', '% hoa hồng'], ['commission_estimated', 'Hoa hồng tạm tính']]));
 });
 api.get('/export/agents.csv', can('agents'), (_req, res) => {
   const items = d.withStatus(store.read('agents'), store.read('orders'));
@@ -70,6 +70,22 @@ api.get('/export/agents.csv', can('agents'), (_req, res) => {
 });
 
 api.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.admin.id).slice(-50).reverse()));
+// Catalog admin: import biến thể (CSV: line_id,name,price,sessions) và cập nhật bảng hệ số kỳ mới
+api.post('/catalog/import', can('all'), wrap((req) => {
+  const cat = store.read('catalog'); let n = 0;
+  for (const raw of String(req.body.csv || '').split(/\r?\n/)) {
+    const cells = raw.split(',').map((x) => x.trim()); if (!cells[0] || /^line_id$/i.test(cells[0])) continue;
+    const [line_id, name, price, sessions] = cells;
+    if (!cat.lines.some((l) => l.id === line_id) || !name || !(+price > 0)) { const e = new Error(`Dòng không hợp lệ: ${raw}`); e.status = 400; throw e; }
+    const id = req.body.prefix ? req.body.prefix + '-' + (cat.variants.length + 1) : 'v-' + (cat.variants.length + 1);
+    cat.variants.push({ id, line_id, name, price: +price, sessions: +sessions || null }); n++;
+  }
+  store.write('catalog', cat); return { imported: n, total: cat.variants.length };
+}));
+api.put('/commission-tables/:period', can('all'), wrap((req) => {
+  const t = store.read('commission_tables').filter((x) => x.period !== req.params.period);
+  t.push({ ...req.body, period: req.params.period }); store.write('commission_tables', t); return { ok: true, periods: t.map((x) => x.period) };
+}));
 api.put('/settings', can('all'), wrap((req) => { store.write('settings', { ...store.read('settings', {}), ...req.body }); return cfg.settings(); }));
 
 module.exports = { pub, api };

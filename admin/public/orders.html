@@ -96,11 +96,11 @@ async function load(){
   $('sum').innerHTML=`<div class="stat-pill"><span>Số đơn</span><b>${d.total}</b></div><div class="stat-pill"><span>Doanh thu (đã thanh toán)</span><b>${money(d.revenue)}</b></div>`;
   $('tb').innerHTML=d.items.length?d.items.map(o=>`<tr>
    <td><b>${o.id}</b></td><td>${esc(o.customer.name)}<br><small>${esc(o.customer.phone)}${o.customer.email?' · '+esc(o.customer.email):''}</small></td>
-   <td>${esc(o.product_name)}<br><small>${META.groups[o.product_group]||''} · ${o.months} tháng</small></td>
+   <td>${esc(o.product_name)}<br><small>${META.groups[o.product_group]||''} · ${esc(o.line_name||'')}</small></td>
    <td>${o.order_type==='deposit'?'Cọc':'Trọn gói'}</td><td><b>${money(o.amount)}</b>${o.order_type==='deposit'?`<br><small>Cọc ${money(o.deposit_amount)}</small>`:''}</td>
    <td><span class="chip os-${o.status}">${OS[o.status]}</span>${o.due_at&&o.status==='deposited'?`<br><small>Hạn ${new Date(o.due_at).toLocaleDateString('vi-VN')}</small>`:''}</td>
    <td>${esc(o.voucher||'—')}</td><td>${esc(o.agent_code)}</td><td>${new Date(o.created_at).toLocaleDateString('vi-VN')}</td>
-   <td><b>${money(o.commission_estimated)}</b></td>
+   <td><b>${money(o.commission_estimated)}</b><br><small>${o.commission_rate!=null?o.commission_rate+'% (hệ số '+o.commission_coef+')':esc(o.commission_note||'')}</small></td>
    <td><div class="row-actions">${o.status==='deposited'?`<button class="mini" onclick="complete('${o.id}',${o.amount-o.deposit_amount})">Hoàn thiện cọc</button><button class="mini" onclick="cancelOrder('${o.id}')">Huỷ</button>`:''}</div></td></tr>`).join(''):'<tr><td colspan="11" class="empty-state">Không có đơn phù hợp</td></tr>';
 }
 async function complete(id,rest){ if(!confirm('Xác nhận khách đã thanh toán phần còn lại '+money(rest)+'?')) return;
@@ -108,25 +108,31 @@ async function complete(id,rest){ if(!confirm('Xác nhận khách đã thanh to�
 async function cancelOrder(id){ if(!confirm('Huỷ đơn '+id+'?')) return; const r=await fetch(`/api/v2/orders/${id}/cancel`,{method:'POST'}); const d=await r.json(); r.ok?(showToast('Đã huỷ','success'),load()):showToast(d.error,'error') }
 function exportCsv(){ location.href='/api/v2/export/orders.csv?'+qs() }
 function resetFilters(){ document.querySelectorAll('#filters input,#filters select').forEach(e=>e.value=''); load() }
+function fillVariants(lineId){const v=META.catalog.variants.filter(x=>x.line_id===lineId);const el=document.getElementById('variant');
+  el.innerHTML='<option value="">Nhập giá tay (chưa có giá niêm yết)</option>'+v.map(p=>`<option value="${p.id}" data-p="${p.price}">${esc(p.name)} — ${money(p.price)}</option>`).join('');setPrice()}
+function setPrice(){const o=document.getElementById('variant').selectedOptions[0];document.getElementById('amount').value=o&&o.dataset.p?o.dataset.p:''}
 function openCreate(){
   showModal('Tạo đơn hàng',`<form id="of" class="form-grid" style="display:grid;gap:10px">
    <div><label class="form-label">Loại đơn</label><select class="form-select" name="type" onchange="document.getElementById('dep').style.display=this.value==='deposit'?'block':'none'"><option value="full">Trọn gói</option><option value="deposit">Đơn Cọc</option></select></div>
    <div><label class="form-label">Mã đại sứ *</label><input class="form-input" name="agent_code" required placeholder="GE-xxxxx"></div>
-   <div><label class="form-label">Sản phẩm *</label><select class="form-select" name="product_id">${META.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)}</option>`).join('')}</select></div>
+   <div><label class="form-label">Dòng sản phẩm *</label><select class="form-select" name="line_id" onchange="fillVariants(this.value)">${META.catalog.lines.map(l=>`<option value="${l.id}">${esc(META.groups[l.group])} · ${esc(l.name)}</option>`).join('')}</select></div>
+   <div><label class="form-label">Gói / biến thể (giá niêm yết)</label><select class="form-select" name="product_id" id="variant" onchange="setPrice()"></select></div>
+   <div><label class="form-label">Giá trị đơn *</label><input class="form-input" name="amount" id="amount" type="number" min="1" required></div>
    <div id="dep" style="display:none"><label class="form-label">Tiền cọc *</label><input class="form-input" name="deposit_amount" type="number" min="1"></div>
    <div><label class="form-label">Khách hàng *</label><input class="form-input" name="cname" required placeholder="Họ tên"></div>
    <div style="display:flex;gap:8px"><input class="form-input" name="cphone" required placeholder="SĐT *"><input class="form-input" name="cemail" placeholder="Email"></div>
    <div><label class="form-label">Voucher</label><input class="form-input" name="voucher"></div></form>`,
    {footerHTML:'<button class="btn btn-outline" onclick="hideModal()">Huỷ</button><button class="btn btn-primary" onclick="submitOrder()">Tạo đơn</button>'});
+  fillVariants(META.catalog.lines[0].id);
 }
 async function submitOrder(){
   const f=Object.fromEntries(new FormData($('of')));
-  const body={type:f.type,agent_code:f.agent_code.trim(),product_id:f.product_id,voucher:f.voucher,deposit_amount:f.deposit_amount,customer:{name:f.cname,phone:f.cphone,email:f.cemail}};
+  const body={type:f.type,agent_code:f.agent_code.trim(),line_id:f.line_id,product_id:f.product_id||undefined,amount:f.amount,voucher:f.voucher,deposit_amount:f.deposit_amount,customer:{name:f.cname,phone:f.cphone,email:f.cemail}};
   const r=await fetch('/api/v2/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json();
   if(r.ok){hideModal();showToast('Đã tạo đơn '+d.id,'success');load()}else showToast(d.error,'error') }
 (async()=>{ META=await (await fetch('/api/v2/meta')).json();
   for(const [k,v] of Object.entries(META.groups)) $('f-product_group').insertAdjacentHTML('beforeend',`<option value="${k}">${v}</option>`);
-  if(META.settings.commission.needsConfirmation){const w=$('coef-warn');w.style.display='block';w.textContent='Hoa hồng tạm tính đang dùng tỉ lệ '+META.settings.commission.baseRate*100+'% × hệ số tháng mặc định 1.0. Cần xác nhận bảng hệ số tháng thật (Cài đặt).'}
+  if(META.commissionTable){const w=$('coef-warn');w.className='warn';w.style.display='block';w.textContent='Hoa hồng tạm tính theo Bảng hệ số sản phẩm kỳ '+META.commissionTable.period+' (áp dụng Đại sứ Giáo dục): % = 27% × hệ số sản phẩm.'}else{const w=$('coef-warn');w.style.display='block';w.textContent='Chưa có bảng hệ số cho kỳ này: hoa hồng tạm tính = 0.'}
   document.querySelectorAll('#filters input,#filters select').forEach(e=>e.addEventListener(e.tagName==='INPUT'&&e.type!=='date'?'input':'change',debounce(load,300)));
   load(); })();
 </script></body></html>

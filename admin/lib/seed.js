@@ -1,18 +1,12 @@
 // Idempotent bootstrap: products catalogue + migrate legacy affiliates.json into agents.json.
 const store = require('./store');
 function seed() {
-  if (!store.read('products', null)) {
-    const P = (id, group, name, kind, months, price) => ({ id, group, name, kind, months, price, active: true });
-    store.write('products', [
-      P('fx-ai-6', 'funix', 'FUNiX Workshop Ứng dụng AI (6 tháng)', 'live', 6, 3000000),
-      P('fx-ai-12', 'funix', 'FUNiX Workshop Ứng dụng AI (12 tháng)', 'live', 12, 5400000),
-      P('hm-svact-3', 'hocmai', 'HOCMAI TopUni S-VACT (3 tháng)', 'self_learn', 3, 1200000),
-      P('hm-svact-6', 'hocmai', 'HOCMAI TopUni S-VACT (6 tháng)', 'self_learn', 6, 2100000),
-      P('ic-speak-3', 'icanconnect', 'Easy SPEAK for Adults (3 tháng)', 'live', 3, 4800000),
-      P('ic-speak-12', 'icanconnect', 'Easy SPEAK for Adults (12 tháng)', 'live', 12, 12000000),
-    ]);
-    console.log('🌱 Seeded products (giá mẫu, cần thay bằng danh mục thật)');
+  const cs = require('./catalog-seed');
+  if (!store.read('catalog', null)) {
+    store.write('catalog', { lines: cs.lineObjs(), variants: cs.VARIANTS });
+    console.log('🌱 Seeded catalog (19 dòng sản phẩm, biến thể giá niêm yết ICC đã biết)');
   }
+  if (!store.read('commission_tables', null)) store.write('commission_tables', [cs.TABLE]);
   if (!store.read('agents', null)) {
     const aff = store.read('affiliates');
     const agents = aff.map((a, i) => ({
