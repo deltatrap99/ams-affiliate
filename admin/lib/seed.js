@@ -6,6 +6,9 @@ function seed() {
     store.write('catalog', { lines: cs.lineObjs(), variants: cs.VARIANTS });
     console.log('🌱 Seeded catalog (19 dòng sản phẩm, biến thể giá niêm yết ICC đã biết)');
   }
+  // Di chuyển dữ liệu cũ: bổ sung dòng Narra nếu danh mục đã seed trước đó.
+  const cat0 = store.read('catalog', null);
+  if (cat0 && !cat0.lines.some((l) => l.id === 'icc-narra')) { cat0.lines.push(cs.lineObjs().find((l) => l.id === 'icc-narra')); store.write('catalog', cat0); }
   if (!store.read('commission_tables', null)) store.write('commission_tables', [cs.TABLE]);
   if (!store.read('agents', null)) {
     const aff = store.read('affiliates');
@@ -28,6 +31,6 @@ function seed() {
     ],
     slides: [],
   });
-  for (const n of ['orders', 'notifications', 'contacts']) if (!store.read(n, null)) store.write(n, []);
+  for (const n of ['orders', 'notifications', 'contacts', 'prospects']) if (!store.read(n, null)) store.write(n, []);
 }
 module.exports = { seed };

@@ -1,18 +1,14 @@
-const CACHE_NAME = 'ams-affiliate-v9';
+const CACHE_NAME = 'ams-affiliate-v10';
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html',
-  '/campaigns.html',
-  '/resources.html',
-  '/style.css',
-  '/detail.css',
-  '/mobile.css',
-  '/icon.svg',
-  '/manifest.json',
   '/agent.html',
   '/agent.css',
   '/agent.js',
-  '/guard.js'
+  '/manifest.json',
+  '/icon.svg',
+  '/icon-192.png',
+  '/ge-wordmark.png',
+  '/ge-logo-full.png'
 ];
 
 self.addEventListener('install', (event) => {
