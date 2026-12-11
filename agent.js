@@ -10,11 +10,14 @@ const fday = (iso) => iso ? new Date(iso).toLocaleDateString('vi-VN', { timeZone
 const short = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n || 0));
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
-const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', teamTab: 'team', orderBrand: '', cTab: 'cust', prospects: null, scope: 'me', camp: null, contents: null, resCamp: '', resCat: '', noticeFilter: '', notices: null };
+const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', teamTab: 'team', orderBrand: '', cTab: 'cust', prospects: null, scope: 'me', camp: null, contents: null, resCamp: '', resCat: '', noticeFilter: '', notices: null, resSec: 'admission', resBrand: '', rankTab: 'sales', icanTab: 'new', icanQ: {}, icanPage: 0, icanSize: 10, ican: null };
 const TABS = [['today', 'Hôm nay', 'home'], ['orders', 'Đơn hàng', 'bag'], ['team', 'Đội nhóm', 'users'], ['contacts', 'Contact', 'contact'], ['me', 'Tôi', 'user']];
 const LVN = { 0: 'Lead', 1: 'Connected', 2: 'Contacted', 3: 'Confirmed', 4: 'Registered', 5: 'Consideration', 6: 'Pre-active', 7: 'Active', 8: 'Team Builder', 9: 'Promoted' };
 const STATUS = { new: ['New', 'p-info'], core: ['Core', 'p-ok'], at_risk: ['At-risk', 'p-warn'], inactive: ['Inactive', 'p-bad'], churned: ['Churned', 'p-mut'] };
-const SUBPAGES = ['campaigns', 'resources', 'notices'];
+const SUBPAGES = ['campaigns', 'resources', 'notices', 'rates', 'ican'];
+// Thương hiệu: tên, màu, logo cắt từ bộ nhận diện Galaxy Education
+const BR = { hocmai: { n: 'HOCMAI', c: 'b-hm', logo: '/brand-hocmai.png' }, icanconnect: { n: 'ICAN', c: 'b-ic', logo: '/brand-ican.png' }, funix: { n: 'FUNiX', c: 'b-fx', logo: '/brand-funix.png' }, program: { n: 'Chương trình chung', c: 'b-pg', logo: '' } };
+const BR_ORDER = ['hocmai', 'icanconnect', 'funix'];
 const ORDER_ST = { paid: ['Đã thanh toán', 'p-ok'], deposited: ['Đã cọc', 'p-warn'], cancelled: ['Đã huỷ', 'p-mut'] };
 
 /* ---------- storage: cache theo đại sứ, xoá khi đăng xuất ---------- */
@@ -60,25 +63,26 @@ const empty = (t) => `<div class="empty">${esc(t)}</div>`;
 const idLines = (me) => `<span>Mã Đại sứ: ${esc(me.code)}</span><span>Cấp bậc: L${me.level} ${esc(me.level_name || LVN[me.level] || '')}</span>`;
 const kpi = (label, value, sub, icon, tone = '') => `<div class="kpi"><div class="l"><i class="${tone}">${ico(icon)}</i>${esc(label)}</div><div class="v">${value}</div><div class="s">${sub || '&nbsp;'}</div></div>`;
 const hello = () => { const h = +new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 13); return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'; };
+const avatar = (me, cls = '') => me.avatar ? `<div class="avt img ${cls}"><img src="${esc(me.avatar)}" alt=""></div>` : `<div class="avt ${cls}">${esc(initials(me.name))}</div>`;
 const firstName = (n) => String(n || '').trim().split(/\s+/).slice(-2).join(' ');
 
 /* ---------- Đăng nhập ---------- */
 function showLogin(msg) {
   closeSheet(); S.today = null;
-  root.innerHTML = `<div class="login"><section class="hero-side"><div class="logo-card"><img src="/ge-logo-full.png" alt="Galaxy Online Education, ICAN, HOCMAI, FUNiX"></div>
-      <div><h2>Cổng Đại sứ Giáo dục</h2><p>Theo dõi thu nhập, tạo đơn, quản lý đội nhóm và công cụ bán hàng trong một nơi, trên cả máy tính và điện thoại.</p>
-        <ul><li><span>${ico('chart')}</span>Hoa hồng tạm tính cập nhật theo từng đơn</li><li><span>${ico('users')}</span>Đội nhóm và xếp hạng theo tháng</li><li><span>${ico('qr')}</span>Mã QR và link giới thiệu cá nhân</li></ul></div>
-      <small style="color:#b8c8f5">Hotline hỗ trợ: 0977 515 855</small></section>
-    <section class="form-side"><form id="lf" autocomplete="on"><div class="mlogo"><img src="/ge-logo-full.png" alt="Galaxy Online Education"></div>
-      <div><h1>Đăng nhập</h1><p>Dùng mã đại sứ, email hoặc số điện thoại đã đăng ký.</p></div>
-      <div class="fld"><label>Mã đại sứ, email hoặc SĐT</label><input name="login" required autocomplete="username" placeholder="GE-10001" autocapitalize="off"></div>
-      <div class="fld"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password"></div>
+  root.innerHTML = `<div class="login"><div class="lg-glow"></div>
+    <main class="lg-card"><form id="lf" autocomplete="on">
+      <img class="lg-logo" src="/ge-logo-full.png" alt="Galaxy Online Education, ICAN, HOCMAI, FUNiX">
+      <div class="lg-head"><span class="eyebrow">Cổng Đại sứ Giáo dục</span><h1>Chào mừng trở lại</h1><p>Đăng nhập bằng mã đại sứ, email hoặc số điện thoại đã đăng ký.</p></div>
+      <div class="fld ic"><label for="l-login">Mã đại sứ, email hoặc SĐT</label><div class="inp">${ico('user')}<input id="l-login" name="login" required autocomplete="username" placeholder="GE-10001" autocapitalize="off"></div></div>
+      <div class="fld ic"><label for="l-pw">Mật khẩu</label><div class="inp">${ico('lock')}<input id="l-pw" name="password" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" class="eye" data-act="togglePw" aria-label="Hiện mật khẩu">${ico('eye')}</button></div></div>
       <div class="err" id="le">${esc(msg || '')}</div>
-      <button class="btn block">Đăng nhập</button>
-      <p style="text-align:center;font-size:13px">Chưa có mã? <a href="/register-agent.html">Đăng ký đại sứ</a></p></form></section></div>`;
+      <button class="btn block lg-btn">Đăng nhập</button>
+      <p class="lg-reg">Chưa có mã đại sứ? <a href="/register-agent.html">Đăng ký ngay</a></p></form></main>
+    <ul class="lg-feats"><li>${ico('chart')}Hoa hồng tạm tính theo từng đơn</li><li>${ico('users')}Đội nhóm và xếp hạng theo tháng</li><li>${ico('qr')}Mã QR và link giới thiệu cá nhân</li></ul>
+    <footer class="lg-foot">Hotline hỗ trợ đại sứ: <a href="tel:0977515855">0977 515 855</a></footer></div>`;
   $('#lf').onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = $('#lf .btn'); b.disabled = true; $('#le').textContent = '';
-    try { const r = await api('/auth/login', { method: 'POST', body: f }); wipe(); await boot(r.must_change_password); }
+    try { const r = await api('/auth/login', { method: 'POST', body: f }); wipe(); S.catalog = S.lib = S.orders = S.team = S.contacts = S.camp = S.contents = S.ican = S.notices = null; await boot(r.must_change_password); }
     catch (er) { $('#le').textContent = er.message; b.disabled = false; }
   };
 }
@@ -87,11 +91,13 @@ function showLogin(msg) {
 const TITLES = {
   today: () => ['Tổng quan', `${hello()}, ${firstName(S.today.me.name)}`],
   orders: () => ['Đơn hàng', 'Theo dõi đơn của bạn và hoàn thiện cọc'],
-  team: () => S.teamTab === 'rank' ? ['Xếp hạng', 'Bảng xếp hạng đại sứ theo tháng'] : ['Đội nhóm', 'Thành viên trực tiếp và doanh thu của đội'],
+  team: () => S.teamTab === 'rank' ? ['Xếp hạng', 'Bảng xếp hạng tuyển sinh và tuyển dụng theo tháng'] : ['Đội nhóm', 'Thành viên trực tiếp và doanh thu của đội'],
   contacts: () => ['Contact', 'Khách hàng tiềm năng và contact tuyển dụng'],
-  me: () => ['Hồ sơ và công cụ', 'Mã QR, kịch bản tư vấn và tài nguyên'],
-  campaigns: () => ['Chiến dịch', 'Chương trình đang triển khai, hoa hồng và thưởng'],
-  resources: () => ['Tài nguyên nội dung', 'Bài viết và nội dung sẵn sàng để đăng, kèm link giới thiệu của bạn'],
+  me: () => ['Hồ sơ và công cụ', 'Thông tin cá nhân, mã QR, kịch bản tư vấn và tài nguyên'],
+  campaigns: () => ['Chiến dịch', 'Chiến dịch theo thương hiệu và chương trình thi đua của Galaxy Education'],
+  resources: () => ['Tài nguyên nội dung', 'Nội dung tuyển sinh và tuyển dụng sẵn sàng để đăng, kèm link giới thiệu của bạn'],
+  rates: () => ['Bảng hoa hồng', '%DSC cố định, hệ số và %DSC tháng hiện tại theo từng sản phẩm'],
+  ican: () => ['ICAN Learning Platform', 'Tạo tài khoản học ICAN, quản lý kho tài khoản và theo dõi học tập'],
   notices: () => ['Thông báo từ Galaxy Education', 'Thông báo chương trình, đơn hàng, đội nhóm và khách hàng'],
 };
 function shell() {
@@ -100,17 +106,18 @@ function shell() {
   const sub = SUBPAGES.includes(S.tab);
   const active = (k) => (k === 'rank' ? S.tab === 'team' && S.teamTab === 'rank' : k === 'team' ? S.tab === 'team' && S.teamTab !== 'rank' : S.tab === k);
   const nav = (k, label, icon, extra = '') => `<button data-act="go" data-k="${k}" class="${active(k) ? 'on' : ''}">${ico(icon)}${label}${extra}</button>`;
-  const bell = `<button class="icon-btn" data-act="notifs" aria-label="Thông báo">${ico('bell')}${t.notifications.unread ? `<span class="dot">${t.notifications.unread}</span>` : ''}</button>`;
+  const bell = `<button class="icon-btn" data-act="go" data-k="notices" aria-label="Thông báo">${ico('bell')}${t.notifications.unread ? `<span class="dot">${t.notifications.unread}</span>` : ''}</button>`;
   const tabOn = (k) => (k === 'me' ? S.tab === 'me' || sub : S.tab === k);
   root.innerHTML = `<div class="shell">
     <aside class="side"><div class="brand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"><small>Cổng Đại sứ</small></div>
       <nav><div class="grp">Làm việc</div>${nav('today', 'Tổng quan', 'home')}${nav('orders', 'Đơn hàng', 'bag', t.actions.deposits_due.length ? `<span class="bg">${t.actions.deposits_due.length}</span>` : '')}${nav('team', 'Đội nhóm', 'users')}${nav('rank', 'Xếp hạng', 'trophy')}${nav('contacts', 'Contact', 'contact')}
-        <div class="grp">Tài nguyên</div>${nav('campaigns', 'Chiến dịch', 'megaphone')}${nav('resources', 'Tài nguyên nội dung', 'book')}<button data-act="rates">${ico('percent')}Bảng hoa hồng</button>${nav('notices', 'Thông báo từ Galaxy', 'bell', t.notifications.unread ? `<span class="bg">${t.notifications.unread}</span>` : '')}
+        <div class="grp">Tài nguyên</div>${nav('campaigns', 'Chiến dịch', 'megaphone')}${nav('resources', 'Tài nguyên nội dung', 'book')}${nav('rates', 'Bảng hoa hồng', 'percent')}${nav('notices', 'Thông báo từ Galaxy', 'bell', t.notifications.unread ? `<span class="bg">${t.notifications.unread}</span>` : '')}
+        <div class="grp">ICAN Learning Platform</div>${[['new', 'Tạo mới tài khoản ICAN', 'plus'], ['store', 'Kho tài khoản ICAN', 'users'], ['study', 'Thông tin học tập ICAN', 'school']].map(([k, l, i]) => `<button data-act="icanGo" data-k="${k}" class="${S.tab === 'ican' && S.icanTab === k ? 'on' : ''}">${ico(i)}${l}</button>`).join('')}
         <div class="grp">Tài khoản</div>${nav('me', 'Hồ sơ và mã QR', 'user')}</nav>
-      <div class="me"><div class="who"><div class="avt">${esc(initials(me.name))}</div><div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div><div>${stPill(me.status_layer)}</div><button class="out" data-act="logout">${ico('logout')}Đăng xuất</button></div></aside>
+      <div class="me"><div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div><div>${stPill(me.status_layer)}</div><button class="out" data-act="logout">${ico('logout')}Đăng xuất</button></div></aside>
     <div class="main">
       <div class="mbrand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"></div>
-      <header class="mhead"><div class="who"><div class="avt">${esc(initials(me.name))}</div><div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div>${bell}</header>
+      <header class="mhead"><div class="who">${avatar(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div>${bell}</header>
       <div class="topbar"><div><h1>${esc(title)}</h1><p>${esc(subt)}</p></div><div class="act"><button class="btn" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button>${bell}</div></div>
       ${S.stale ? '<div class="banner off">Đang xem dữ liệu đã lưu vì không có mạng</div>' : ''}${pend ? `<div class="banner pend">${pend} đơn đang chờ đồng bộ khi có mạng</div>` : ''}
       ${sub ? `<div class="subhead only-m"><button data-act="go" data-k="me" aria-label="Quay lại">${ico('back')}</button><div><b>${esc(title)}</b></div></div>` : ''}
@@ -119,7 +126,7 @@ function shell() {
     <nav class="tabs"><div class="in">${TABS.map(([k, l, i]) => `<button data-act="go" data-k="${k}" class="${tabOn(k) ? 'on' : ''}">${ico(i)}${l}${k === 'orders' && t.actions.deposits_due.length ? `<span class="badge">${t.actions.deposits_due.length}</span>` : ''}</button>`).join('')}</div></nav>`;
   view();
 }
-const V = { today: vToday, orders: vOrders, team: vTeam, contacts: vContacts, me: vMe, campaigns: vCampaigns, resources: vResources, notices: vNotices };
+const V = { today: vToday, orders: vOrders, team: vTeam, contacts: vContacts, me: vMe, campaigns: vCampaigns, resources: vResources, notices: vNotices, rates: vRates, ican: vIcan };
 async function view() {
   const el = $('#view'); if (!el) return;
   try { el.innerHTML = await V[S.tab](); } catch (e) { if (e.status !== 401) el.innerHTML = `<div class="card">${empty(e.message)}</div>`; }
@@ -280,14 +287,23 @@ async function vMyTeam() {
 }
 async function vRank() {
   const d = await load('rank', '/leaderboard'); const me = S.today.me; const m = d.me || {};
-  const label = (g) => ({ funix: 'FUNIX', hocmai: 'HOCMAI', icanconnect: 'ICAN' }[g] || g);
-  const list = (arr, mode) => arr.map((r) => `<div class="item plain" style="${r.id === me.id ? 'background:var(--pri5);border-radius:10px;padding-left:10px;padding-right:10px' : ''}"><div class="av" style="${r.rank <= 3 ? 'background:#fef3c7;color:#92400e' : ''}">${r.rank}</div><div class="mid"><b>${esc(r.name)}${r.id === me.id ? ' (bạn)' : ''}</b><span>${esc(r.province || '')}</span></div><div class="end">${mode === 'stu' ? r.students + ' học viên' : vnd(r.revenue)}</div></div>`).join('');
+  const medal = (r) => r.rank <= 3 ? `rk rk${r.rank}` : 'rk';
+  const list = (arr, val) => arr.map((r) => `<div class="item plain rkrow ${r.id === me.id ? 'mine' : ''}"><div class="${medal(r)}">${r.rank}</div><div class="mid"><b>${esc(r.name)}${r.id === me.id ? ' (bạn)' : ''}</b><span>${esc(r.province || '')}${r.code ? ', ' + esc(r.code) : ''}</span></div><div class="end">${val(r)}</div></div>`).join('');
   const per = d.period.month ? `tháng ${d.period.month.slice(5)}/${d.period.month.slice(0, 4)}` : 'kỳ đã chọn';
-  const grp = Object.entries(d.by_group).map(([g, l]) => `<div class="card"><h3>${esc(label(g))}<small>Top 3 doanh thu</small></h3><div class="list">${list(l)}</div></div>`).join('');
-  return `<div class="kpis">${kpi('Thứ hạng doanh thu', m.revenue_rank ? '#' + m.revenue_rank : 'Chưa có', 'Trong ' + per, 'trophy', 'o')}${kpi('Doanh thu của bạn', vnd(m.revenue), per, 'chart')}${kpi('Học viên của bạn', String(m.students || 0), m.students_rank ? 'Hạng ' + m.students_rank : 'Chưa xếp hạng', 'users', 'v')}${kpi('Đại sứ có doanh số', String(d.participants), per, 'check', 'g')}</div>
-    <div class="cols one-one"><div class="card"><h3>Top 10 doanh thu</h3>${d.top_revenue.length ? `<div class="list">${list(d.top_revenue)}</div>` : empty('Chưa có đơn thanh toán trong kỳ')}</div>
-    <div class="card"><h3>Top 10 số học viên</h3>${d.top_students.length ? `<div class="list">${list(d.top_students, 'stu')}</div>` : empty('Chưa có dữ liệu')}</div></div>
-    ${grp ? `<div class="cols one-one">${grp}</div>` : ''}`;
+  const seg = `<div class="toolbar"><div class="seg"><button class="${S.rankTab === 'sales' ? 'on' : ''}" data-act="ranktab" data-k="sales">${ico('cash')}Tuyển sinh</button><button class="${S.rankTab === 'recruit' ? 'on' : ''}" data-act="ranktab" data-k="recruit">${ico('users')}Tuyển dụng</button></div><span class="mut" style="font-size:13px">Số liệu ${per}</span></div>`;
+  if (S.rankTab === 'recruit') {
+    const top = d.top_recruit || [];
+    const podium = top.slice(0, 3).length ? `<div class="podium">${[1, 0, 2].map((i) => top[i] ? `<div class="pd p${i + 1}"><div class="pd-av">${esc(initials(top[i].name))}</div><b>${esc(top[i].name)}</b><span>${top[i].recruits} đại sứ mới</span><div class="pd-bar">${i + 1}</div></div>` : '<div></div>').join('')}</div>` : '';
+    return seg + `<div class="kpis">${kpi('Hạng tuyển dụng', m.recruit_rank ? '#' + m.recruit_rank : 'Chưa có', 'Trong ' + per, 'trophy', 'o')}${kpi('Đại sứ bạn tuyển mới', String(m.recruits || 0), per, 'user', 'v')}${kpi('Thành viên trực tiếp', String(m.team_size || 0), 'Tổng cấp N-1 của bạn', 'users')}${kpi('Đại sứ mới toàn hệ thống', String(d.recruits_total || 0), `${d.recruit_participants || 0} đại sứ có tuyển dụng`, 'check', 'g')}</div>
+      <div class="cols one-one"><div class="card"><h3>Top 10 tuyển dụng<small>Số đại sứ mới mở mã</small></h3>${top.length ? `<div class="list">${list(top, (r) => `${r.recruits} đại sứ<br><small class="mut" style="font-weight:500">Đội ${r.team_size}</small>`)}</div>` : empty('Chưa có đại sứ mới trong kỳ')}</div>
+      <div class="card"><h3>Bục vinh danh tuyển dụng</h3>${podium || empty('Chưa có dữ liệu')}<p class="mut" style="font-size:12px;margin:12px 0 0">Xếp hạng theo số đại sứ mới mở mã trong tháng mà bạn là người giới thiệu trực tiếp. Bằng nhau thì xét tổng thành viên trực tiếp.</p>
+        <button class="btn ghost block" data-act="invite" style="margin-top:12px">${ico('share')}Chia sẻ link tuyển dụng</button></div></div>`;
+  }
+  const grp = BR_ORDER.filter((g) => d.by_group[g]).map((g) => `<div class="card"><h3><span class="bchip ${BR[g].c}">${BR[g].n}</span><small>Top 3 doanh thu</small></h3><div class="list">${list(d.by_group[g], (r) => vnd(r.revenue))}</div></div>`).join('');
+  return seg + `<div class="kpis">${kpi('Thứ hạng doanh thu', m.revenue_rank ? '#' + m.revenue_rank : 'Chưa có', 'Trong ' + per, 'trophy', 'o')}${kpi('Doanh thu của bạn', vnd(m.revenue), per, 'chart')}${kpi('Học viên của bạn', String(m.students || 0), m.students_rank ? 'Hạng ' + m.students_rank : 'Chưa xếp hạng', 'users', 'v')}${kpi('Đại sứ có doanh số', String(d.participants), per, 'check', 'g')}</div>
+    <div class="cols one-one"><div class="card"><h3>Top 10 doanh thu</h3>${d.top_revenue.length ? `<div class="list">${list(d.top_revenue, (r) => vnd(r.revenue))}</div>` : empty('Chưa có đơn thanh toán trong kỳ')}</div>
+    <div class="card"><h3>Top 10 số học viên</h3>${d.top_students.length ? `<div class="list">${list(d.top_students, (r) => r.students + ' học viên')}</div>` : empty('Chưa có dữ liệu')}</div></div>
+    ${grp ? `<div class="cols three">${grp}</div>` : ''}`;
 }
 
 /* ---------- Contact: khách hàng tiềm năng và tuyển dụng ---------- */
@@ -337,73 +353,170 @@ async function vMe() {
   const scripts = (S.lib.scripts || []).map((s) => `<div class="script"><b>${esc(s.title)}</b><p>${esc(s.body)}</p><button class="btn sm ghost" data-act="copyText" data-text="${esc(s.body)}">${ico('copy')}Sao chép</button></div>`).join('');
   const li = (k, t, sub, icon) => `<div class="item" data-act="go" data-k="${k}"><div class="av">${ico(icon)}</div><div class="mid"><b>${t}</b><span>${sub}</span></div></div>`;
   return `<div class="cols one-one"><div class="col">
-      <div class="card"><div class="who" style="margin-bottom:14px"><div class="avt" style="width:52px;height:52px;font-size:17px">${esc(initials(me.name))}</div><div class="t"><b style="font-size:17px">${esc(me.name)}</b>${idLines(me)}</div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${stPill(me.status_layer)}${pill(me.province || 'Chưa có tỉnh thành', 'p-mut')}</div></div>
+      <div class="card prof"><div class="prof-top"><button class="prof-av" data-act="avatarPick" aria-label="Đổi ảnh đại diện">${avatar(me, 'xl')}<span class="cam">${ico('camera')}</span></button>
+          <div class="t"><b>${esc(me.name)}</b>${idLines(me)}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${stPill(me.status_layer)}${pill(me.province || 'Chưa có tỉnh thành', 'p-mut')}</div></div></div>
+        <div class="prof-rows"><div><span>${ico('phone')}Số điện thoại</span><b>${esc(me.phone || 'Chưa cập nhật')}</b></div><div><span>${ico('mail')}Email</span><b>${esc(me.email || 'Chưa cập nhật')}</b></div></div>
+        <div class="two"><button class="btn ghost" data-act="profile">${ico('edit')}Sửa thông tin</button><button class="btn line" data-act="avatarPick">${ico('camera')}Đổi ảnh đại diện</button></div>
+        <input type="file" id="av-file" accept="image/png,image/jpeg,image/webp" hidden></div>
       <div class="card"><h3>Mã QR và link của tôi</h3><div class="seg full"><button class="${S.qrTab === 'sell' ? 'on' : ''}" data-act="qrtab" data-k="sell">Bán hàng</button><button class="${S.qrTab === 'recruit' ? 'on' : ''}" data-act="qrtab" data-k="recruit">Tuyển dụng</button></div>
         <div class="qr"><img alt="Mã QR" src="/api/agent/qr.svg?t=${S.qrTab === 'sell' ? 'sell' : 'recruit'}&v=${esc(me.code)}"><div class="linkbox"><input readonly value="${esc(link)}" onclick="this.select()"></div>
         <div class="two" style="width:100%"><button class="btn ghost" data-act="copyText" data-text="${esc(link)}">${ico('copy')}Sao chép</button><button class="btn" data-act="share" data-text="${esc(link)}">${ico('share')}Chia sẻ</button></div></div></div>
       <div class="card"><div class="list"><div class="item" data-act="goal"><div class="av">${ico('chart')}</div><div class="mid"><b>Mục tiêu hoa hồng tháng</b><span>${vnd(S.today.goal.target)}</span></div></div><div class="item" data-act="pw"><div class="av">${ico('user')}</div><div class="mid"><b>Đổi mật khẩu</b></div></div><div class="item" data-act="logout"><div class="av" style="background:var(--bad5);color:var(--bad)">${ico('logout')}</div><div class="mid"><b style="color:var(--bad)">Đăng xuất</b></div></div></div></div></div>
-    <div class="col"><div class="card"><h3>Chiến dịch và tài nguyên</h3><div class="list">${li('campaigns', 'Chiến dịch', 'Sản phẩm, chính sách, tài liệu từng chiến dịch', 'megaphone')}<div class="item" data-act="rates"><div class="av">${ico('percent')}</div><div class="mid"><b>Bảng hoa hồng theo sản phẩm</b><span>Tỉ lệ hoa hồng từng dòng sản phẩm</span></div></div>${li('resources', 'Tài nguyên nội dung', 'Hình ảnh, bài viết, tài liệu bán hàng', 'book')}${li('notices', 'Thông báo từ Galaxy Education', 'Tin mới và thay đổi chính sách', 'bell')}</div></div>
+    <div class="col"><div class="card"><h3>Chiến dịch và tài nguyên</h3><div class="list">${li('campaigns', 'Chiến dịch', 'Sản phẩm, chính sách, tài liệu từng chiến dịch', 'megaphone')}${li('rates', 'Bảng hoa hồng theo sản phẩm', '%DSC cố định, hệ số và %DSC tháng hiện tại', 'percent')}${li('resources', 'Tài nguyên nội dung', 'Hình ảnh, bài viết, tài liệu bán hàng', 'book')}${li('notices', 'Thông báo từ Galaxy Education', 'Tin mới và thay đổi chính sách', 'bell')}${li('ican', 'ICAN Learning Platform', 'Tạo tài khoản học, kho tài khoản, thông tin học tập', 'school')}</div></div>
       <div class="card"><h3>Kịch bản tư vấn</h3>${scripts || empty('Chưa có kịch bản')}</div></div></div>`;
 }
 
 /* ---------- Chiến dịch ---------- */
-const dmy = (d) => (d ? d.split('-').reverse().join('/') : '');
-const period = (c) => (c.date_start || c.date_end ? `${dmy(c.date_start) || '...'} đến ${dmy(c.date_end) || '...'}` : 'Chưa đặt thời gian');
+const dmy = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+const cStart = (c) => c.date_start || c.start_date, cEnd = (c) => c.date_end || c.end_date;
+const period = (c) => (cStart(c) || cEnd(c) ? `${dmy(cStart(c)) || '...'} đến ${dmy(cEnd(c)) || '...'}` : 'Đang diễn ra');
 const rateTxt = (r) => (r == null || r === '' ? 'N/A' : /^\d+(\.\d+)?$/.test(String(r)) ? r + '%' : String(r));
 const CAMP_ST = { active: ['Đang chạy', 'p-ok'], upcoming: ['Sắp diễn ra', 'p-info'], ended: ['Đã kết thúc', 'p-mut'], paused: ['Tạm dừng', 'p-warn'] };
+const todayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+// Trạng thái hiển thị: chiến dịch quá ngày kết thúc coi như đã kết thúc dù admin chưa đổi trạng thái
+const campState = (c) => (c.status === 'active' && cEnd(c) && String(cEnd(c)).slice(0, 10) < todayVN() ? 'ended' : c.status === 'active' && cStart(c) && String(cStart(c)).slice(0, 10) > todayVN() ? 'upcoming' : c.status);
+const live = (c) => ['active', 'upcoming'].includes(campState(c));
+const brandLogo = (b, cls = '') => (BR[b] && BR[b].logo ? `<img class="blogo ${cls}" src="${BR[b].logo}" alt="${esc(BR[b].n)}">` : '');
+const campCard = (c) => `<div class="card gcard click camp" data-act="campaign" data-id="${esc(c.id)}">
+    <div class="gh">${c.logo_badge ? `<span class="badge-s ${BR[c.brand] ? BR[c.brand].c : ''}">${esc(c.logo_badge)}</span>` : ''}${pill(...(CAMP_ST[campState(c)] || [c.status, 'p-mut']))}</div>
+    <h3 style="margin:10px 0 4px;font-size:16px">${esc(String(c.name).replace(/^\[[^\]]+\]\s*/, ''))}</h3><p class="mut" style="margin:0">${esc(c.product_name || c.product || '')}</p>
+    <div class="cmeta"><div><span>Thời gian</span><b>${esc(period(c))}</b></div><div><span>Hoa hồng</span><b class="hl">${esc(rateTxt(c.commission_rate))}</b></div></div></div>`;
 async function vCampaigns() {
   S.camp = await load('campaigns', '/campaigns'); const list = S.camp;
-  if (!list.length) return `<div class="card">${empty('Chưa có chiến dịch nào đang triển khai')}</div>`;
-  return `<div class="gal">${list.map((c) => `<div class="card gcard click" data-act="campaign" data-id="${esc(c.id)}">
-    <div class="gh">${c.logo_badge ? `<span class="badge-s">${esc(c.logo_badge)}</span>` : ''}${pill(...(CAMP_ST[c.status] || [c.status, 'p-mut']))}</div>
-    <h3 style="margin:10px 0 4px;font-size:16px">${esc(c.name)}</h3><p class="mut">${esc(c.product_name || '')}</p>
-    <div class="list" style="margin-top:8px"><div class="item plain" style="padding:6px 0"><div class="mid kv"><span>Đối tượng</span><b>${esc(c.target_audience || 'Chưa cập nhật')}</b></div></div>
-      <div class="item plain" style="padding:6px 0"><div class="mid kv"><span>Thời gian</span><b>${esc(period(c))}</b></div><div class="end kv"><span>Hoa hồng</span><b>${esc(rateTxt(c.commission_rate))}</b></div></div></div></div>`).join('')}</div>`;
+  const tiles = BR_ORDER.map((b) => { const ls = list.filter((c) => c.brand === b); const n = ls.filter(live).length;
+    return `<button class="btile ${BR[b].c}" data-act="brandCamp" data-k="${b}"><div class="bt-logo">${brandLogo(b)}</div><div class="bt-txt"><b>${BR[b].n}</b><span>${n ? n + ' chiến dịch đang diễn ra' : 'Chưa có chiến dịch'}</span></div>${n ? `<span class="bt-n">${n}</span>` : ''}</button>`; }).join('');
+  const prog = list.filter((c) => c.brand === 'program');
+  const progCards = prog.map((c) => `<button class="pcard ${c.id.includes('elite') ? 'elite' : c.id.includes('summit') ? 'summit' : ''}" data-act="campaign" data-id="${esc(c.id)}"><div class="pc-ic">${ico(c.id.includes('elite') ? 'trophy' : 'school')}</div><div class="pc-t"><b>${esc(c.name)}</b><span>${esc(c.product_name || c.description || '')}</span></div><span class="pc-go">${ico(c.external_url ? 'ext' : 'back')}</span></button>`).join('');
+  const running = BR_ORDER.flatMap((b) => list.filter((c) => c.brand === b && live(c)));
+  return `<div class="sec-h"><h2>Chiến dịch theo thương hiệu</h2><p>Chọn thương hiệu để xem chiến dịch đang diễn ra</p></div><div class="btiles">${tiles}</div>
+    ${prog.length ? `<div class="sec-h"><h2>Chương trình chung</h2><p>Sự kiện và thi đua dành cho toàn bộ đại sứ</p></div><div class="pcards">${progCards}</div>` : ''}
+    <div class="sec-h"><h2>Đang diễn ra</h2><p>${running.length} chiến dịch của 3 thương hiệu</p></div>${running.length ? `<div class="gal">${running.map(campCard).join('')}</div>` : `<div class="card">${empty('Hiện chưa có chiến dịch nào diễn ra')}</div>`}`;
+}
+function brandCampSheet(b) {
+  const ls = (S.camp || []).filter((c) => c.brand === b); const on = ls.filter(live);
+  if (!on.length) return sheet(`<div class="nocamp ${BR[b].c}"><button class="x" data-act="close" aria-label="Đóng">✕</button><div class="nc-logo">${brandLogo(b)}</div><div class="nc-ic">${ico('megaphone')}</div><h2>Hiện chưa có chiến dịch nào diễn ra</h2><p>${esc(BR[b].n)} chưa có chiến dịch đang chạy. Galaxy Education sẽ thông báo ngay khi có chiến dịch mới, bạn vẫn có thể bán hàng theo bảng hoa hồng hiện hành.</p>
+    <div class="two"><button class="btn line" data-act="close">Đóng</button><button class="btn" data-act="go" data-k="rates">${ico('percent')}Xem bảng hoa hồng</button></div></div>`);
+  sheet(`<h2><span style="display:flex;align-items:center;gap:10px">${brandLogo(b, 'sm')}Chiến dịch ${esc(BR[b].n)}</span><button class="x" data-act="close" aria-label="Đóng">✕</button></h2><div class="list">${on.map((c) => `<div class="item" data-act="campaign" data-id="${esc(c.id)}"><div class="av ${BR[b].c}">${ico('megaphone')}</div><div class="mid"><b>${esc(String(c.name).replace(/^\[[^\]]+\]\s*/, ''))}</b><span>${esc(period(c))}</span></div><div class="end">${pill(rateTxt(c.commission_rate), 'p-ok')}</div></div>`).join('')}</div>`);
 }
 function campaignSheet(id) {
   const c = (S.camp || []).find((x) => x.id === id); if (!c) return;
+  if (c.external_url) { window.open(c.external_url, '_blank', 'noopener'); return; }
   const row = (l, v) => (v ? `<div class="item plain"><div class="mid kv"><span>${l}</span><b style="font-weight:600">${esc(v)}</b></div></div>` : '');
   const code = c.gift_code || c.partner_code || ''; const me = S.today.me;
   sheet(`<h2>${esc(c.name)}<button class="x" data-act="close" aria-label="Đóng">✕</button></h2>
-    <div style="display:flex;gap:8px;align-items:center">${pill(...(CAMP_ST[c.status] || [c.status, 'p-mut']))}<span class="mut">${esc(period(c))}</span></div>
-    ${c.description ? `<p style="margin:0;color:var(--ink2);font-size:14px">${esc(c.description)}</p>` : ''}
-    <div class="card" style="background:#fafbfd;box-shadow:none"><div class="list">${row('Sản phẩm', c.product_name)}${row('Đối tượng', c.target_audience)}${row('Hình thức học', c.study_format)}${row('Khu vực', c.region)}${row('Tỉ lệ hoa hồng', c.commission_rate == null || c.commission_rate === '' ? '' : rateTxt(c.commission_rate))}${row('Thưởng theo số đơn', c.commission_bonus)}${row('Thưởng xếp hạng', c.rank_bonus)}${code ? row('Mã chiến dịch', code) : ''}</div></div>
+    <div style="display:flex;gap:8px;align-items:center">${pill(...(CAMP_ST[campState(c)] || [c.status, 'p-mut']))}<span class="mut">${esc(period(c))}</span></div>
+    ${c.description ? `<p style="margin:0;color:var(--ink2);font-size:14px">${esc(plain(c.description))}</p>` : ''}
+    <div class="card" style="background:#fafbfd;box-shadow:none"><div class="list">${row('Sản phẩm', c.product_name || c.product)}${row('Đối tượng', c.target_audience)}${row('Hình thức học', c.study_format || c.learning_format)}${row('Khu vực', c.region)}${row('Tỉ lệ hoa hồng', c.commission_rate == null || c.commission_rate === '' ? '' : rateTxt(c.commission_rate))}${row(c.brand === 'program' ? 'Thưởng Quý' : 'Thưởng theo số đơn', c.commission_bonus)}${row(c.brand === 'program' ? 'Thưởng Kỳ' : 'Thưởng xếp hạng', c.rank_bonus)}${code ? row('Mã chiến dịch', code) : ''}</div></div>
+    ${c.brand === 'program' ? `<button class="btn ghost block" data-act="go" data-k="rank">${ico('trophy')}Xem bảng xếp hạng</button>` : ''}
     ${c.link_template ? `<div class="fld"><label>Link chiến dịch</label><div class="linkbox"><input readonly value="${esc(c.link_template)}" onclick="this.select()"></div></div><div class="two"><button class="btn ghost" data-act="copyText" data-text="${esc(c.link_template)}">${ico('copy')}Sao chép link</button><button class="btn" data-act="share" data-text="${esc(c.link_template)}">${ico('share')}Chia sẻ</button></div>` : ''}
-    <p class="mut" style="margin:0;font-size:12px">Mã Đại sứ của bạn: ${esc(me.code)}. Hãy nhập mã này khi khách đăng ký để đơn được ghi nhận.</p>`);
+    ${c.brand !== 'program' ? `<p class="mut" style="margin:0;font-size:12px">Mã Đại sứ của bạn: ${esc(me.code)}. Hãy nhập mã này khi khách đăng ký để đơn được ghi nhận.</p>` : ''}`);
 }
 
 /* ---------- Tài nguyên nội dung ---------- */
-const CAT = { article: 'Bài viết', social_post: 'Bài đăng mạng xã hội', video: 'Video', image: 'Hình ảnh' };
-const TARGET = { student: 'Học sinh', worker: 'Người đi làm', parent: 'Phụ huynh', all: 'Mọi đối tượng' };
+const CAT = { article: 'Bài viết', social_post: 'Bài đăng mạng xã hội', video: 'Video', image: 'Hình ảnh', document: 'Tài liệu', other: 'Khác' };
+const TARGET = { student: 'Học sinh', worker: 'Người đi làm', parent: 'Phụ huynh', teacher: 'Thầy cô', all: 'Mọi đối tượng' };
 const plain = (h) => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); d.querySelectorAll('p,li,br,h1,h2,h3').forEach((n) => n.append('\n')); return d.body.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
 async function vResources() {
   S.contents = await load('contents', '/contents'); if (!S.camp) { try { S.camp = await load('campaigns', '/campaigns'); } catch { S.camp = []; } }
-  const cn = Object.fromEntries((S.camp || []).map((c) => [c.id, c.name]));
-  let list = S.contents.filter((x) => (!S.resCamp || x.campaign_id === S.resCamp) && (!S.resCat || x.category === S.resCat));
-  const campSel = `<select data-act-change="rescamp" class="sel"><option value="">Tất cả chiến dịch</option>${(S.camp || []).map((c) => `<option value="${esc(c.id)}" ${S.resCamp === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
-  const cats = [['', 'Tất cả'], ...Object.entries(CAT).filter(([k]) => S.contents.some((x) => x.category === k))].map(([k, l]) => `<button class="${S.resCat === k ? 'on' : ''}" data-act="rescat" data-k="${k}">${l}</button>`).join('');
-  const cards = list.map((x) => { const txt = plain(x.content_html); return `<div class="card gcard">
-    <div class="gh">${pill(CAT[x.category] || x.category, 'p-info')}${x.target ? pill(TARGET[x.target] || x.target, 'p-mut') : ''}</div>
-    <h3 style="margin:10px 0 4px;font-size:15px;line-height:1.35">${esc(x.title)}</h3><p class="mut" style="font-size:12px;margin:0 0 8px">${esc(cn[x.campaign_id] || '')}</p>
-    ${x.image_url ? `<img class="gimg" src="${esc(x.image_url)}" alt="" loading="lazy">` : ''}
-    <p class="gtxt">${esc(txt.length > 220 ? txt.slice(0, 220) + '...' : txt)}</p>
-    <div class="two"><button class="btn sm ghost" data-act="copyContent" data-id="${esc(x.id)}">${ico('copy')}Sao chép</button><button class="btn sm" data-act="shareContent" data-id="${esc(x.id)}">${ico('share')}Chia sẻ</button></div></div>`; }).join('');
-  return `<div class="toolbar"><div class="chips">${cats}</div>${campSel}</div>${list.length ? `<div class="gal">${cards}</div>` : `<div class="card">${empty('Chưa có nội dung phù hợp')}</div>`}`;
+  const cn = Object.fromEntries((S.camp || []).map((c) => [c.id, String(c.name).replace(/^\[[^\]]+\]\s*/, '')]));
+  const all = S.contents, adm = all.filter((x) => x.section !== 'recruit'), rec = all.filter((x) => x.section === 'recruit');
+  const secs = `<div class="restabs"><button class="${S.resSec === 'admission' ? 'on' : ''}" data-act="ressec" data-k="admission"><i>${ico('book')}</i><span><b>Tuyển sinh</b><small>${adm.length} nội dung cho HOCMAI, ICAN, FUNiX</small></span></button><button class="${S.resSec === 'recruit' ? 'on' : ''}" data-act="ressec" data-k="recruit"><i>${ico('users')}</i><span><b>Tuyển dụng</b><small>${rec.length} nội dung mời làm đại sứ</small></span></button></div>`;
+  let list = S.resSec === 'recruit' ? rec : adm.filter((x) => !S.resBrand || x.brand === S.resBrand);
+  const brands = S.resSec === 'recruit' ? '' : `<div class="bseg"><button class="${!S.resBrand ? 'on' : ''} b-pg" data-act="resbrand" data-k=""><span>Tất cả thương hiệu</span><em>${adm.length}</em></button>${BR_ORDER.map((b) => `<button class="${S.resBrand === b ? 'on' : ''} ${BR[b].c}" data-act="resbrand" data-k="${b}">${brandLogo(b, 'xs')}<span>${BR[b].n}</span><em>${adm.filter((x) => x.brand === b).length}</em></button>`).join('')}</div>`;
+  const cats = [['', 'Tất cả'], ...Object.entries(CAT).filter(([k]) => list.some((x) => x.category === k))].map(([k, l]) => `<button class="${S.resCat === k ? 'on' : ''}" data-act="rescat" data-k="${k}">${l}</button>`).join('');
+  list = list.filter((x) => !S.resCat || x.category === S.resCat);
+  const card = (x) => { const txt = plain(x.content_html); return `<article class="card rcard">
+    ${x.image_url ? `<img class="gimg" src="${esc(x.image_url)}" alt="" loading="lazy">` : `<div class="rc-cover ${S.resSec === 'recruit' ? 'b-pg' : BR[x.brand] ? BR[x.brand].c : ''}">${ico(x.category === 'video' ? 'play' : x.category === 'image' ? 'image' : x.category === 'social_post' ? 'share' : 'book')}<span>${esc(CAT[x.category] || x.category)}</span></div>`}
+    <div class="gh">${x.target ? pill(TARGET[x.target] || x.target, 'p-mut') : ''}${cn[x.campaign_id] ? `<span class="mut" style="font-size:12px">${esc(cn[x.campaign_id])}</span>` : ''}</div>
+    <h3>${esc(x.title)}</h3><p class="gtxt">${esc(txt.length > 200 ? txt.slice(0, 200) + '...' : txt)}</p>
+    <div class="two"><button class="btn sm ghost" data-act="copyContent" data-id="${esc(x.id)}">${ico('copy')}Sao chép</button><button class="btn sm" data-act="shareContent" data-id="${esc(x.id)}">${ico('share')}Chia sẻ</button></div></article>`; };
+  // Tuyển sinh: mỗi thương hiệu một dòng (HOCMAI, ICAN, FUNiX), có logo và số nội dung
+  const body = S.resSec === 'recruit' ? (list.length ? `<div class="gal">${list.map(card).join('')}</div>` : `<div class="card">${empty('Chưa có nội dung tuyển dụng')}</div>`)
+    : BR_ORDER.filter((b) => !S.resBrand || S.resBrand === b).map((b) => { const ls = list.filter((x) => x.brand === b);
+      return `<section class="bsec ${BR[b].c}"><div class="bsec-h">${brandLogo(b, 'sm')}<b>${BR[b].n}</b><span>${ls.length} nội dung</span></div>${ls.length ? `<div class="gal">${ls.map(card).join('')}</div>` : `<div class="bsec-empty">Chưa có nội dung ${BR[b].n}${S.resCat ? ' thuộc loại này' : ''}</div>`}</section>`; }).join('');
+  return `${secs}${brands}${cats.includes('</button><button') ? `<div class="chips">${cats}</div>` : ''}${body}`;
 }
-const contentText = (id) => { const x = (S.contents || []).find((c) => c.id === id); if (!x) return ''; const me = S.today.me; return `${x.title}\n\n${plain(x.content_html)}\n\nĐăng ký qua link của mình: ${me.affiliate_link}\nMã Đại sứ: ${me.code}`; };
+const contentText = (id) => { const x = (S.contents || []).find((c) => c.id === id); if (!x) return ''; const me = S.today.me; const rec = x.section === 'recruit'; return `${x.title}\n\n${plain(x.content_html)}\n\n${rec ? 'Đăng ký làm Đại sứ qua link của mình' : 'Đăng ký qua link của mình'}: ${rec ? me.recruit_link : me.affiliate_link}\nMã Đại sứ: ${me.code}`; };
 
 /* ---------- Thông báo từ Galaxy Education ---------- */
 const NGROUP = { broadcast: 'galaxy', order_due: 'order', first_sale: 'order', downline_joined: 'team', team_builder: 'team', agent: 'team', new_agent: 'team', welcome: 'galaxy', new_lead_l0: 'cust', new_prospect: 'cust', contact: 'cust', contact_stale: 'cust', contact_expiring: 'cust', contact_expired: 'cust' };
-const NFILTER = [['', 'Tất cả'], ['galaxy', 'Từ Galaxy'], ['order', 'Đơn hàng'], ['team', 'Đội nhóm'], ['cust', 'Khách hàng và contact']];
+const NFILTER = [['', 'Tất cả'], ['unread', 'Chưa đọc'], ['galaxy', 'Từ Galaxy'], ['order', 'Đơn hàng'], ['team', 'Đội nhóm'], ['cust', 'Khách hàng và contact']];
 async function vNotices() {
   const list = await load('notifs', '/notifications'); S.notices = list;
-  const shown = list.filter((n) => !S.noticeFilter || (NGROUP[n.type] || 'galaxy') === S.noticeFilter);
-  const chips = NFILTER.map(([k, l]) => `<button class="${S.noticeFilter === k ? 'on' : ''}" data-act="nfilter" data-k="${k}">${l}</button>`).join('');
+  const shown = list.filter((n) => !S.noticeFilter || (S.noticeFilter === 'unread' ? !n.read : (NGROUP[n.type] || 'galaxy') === S.noticeFilter));
   const unread = list.filter((n) => !n.read).length;
-  if (unread) api('/notifications/read', { method: 'POST', body: {} }).then(() => { S.today.notifications.unread = 0; document.querySelectorAll('.icon-btn .dot, .side .bg:last-child').forEach((e) => { if (!e.closest('[data-k="orders"]')) e.remove(); }); }).catch(() => {});
-  return `<div class="toolbar"><div class="chips">${chips}</div></div>
-    <div class="card">${shown.length ? `<div class="list">${shown.map((n) => `<div class="item plain nt2 ${n.read ? '' : 'unread'}"><div class="av">${ico(NGROUP[n.type] === 'order' ? 'wallet' : NGROUP[n.type] === 'team' ? 'users' : NGROUP[n.type] === 'cust' ? 'contact' : 'bell')}</div><div class="mid"><b>${esc(n.title)}</b><span style="color:var(--ink2);font-size:13px">${esc(n.body)}</span><span>${fmt(n.created_at)}</span></div>${n.read ? '' : '<div class="end">' + pill('Mới', 'p-info') + '</div>'}</div>`).join('')}</div>` : empty('Chưa có thông báo')}</div>`;
+  const chips = NFILTER.map(([k, l]) => `<button class="${S.noticeFilter === k ? 'on' : ''}" data-act="nfilter" data-k="${k}">${l}${k === 'unread' && unread ? ` (${unread})` : ''}</button>`).join('');
+  return `<div class="toolbar"><div class="chips">${chips}</div><button class="btn line" data-act="readAll" ${unread ? '' : 'disabled'}>${ico('check')}Đánh dấu đã đọc tất cả</button></div>
+    <div class="card">${shown.length ? `<div class="list">${shown.map((n) => `<div class="item nt2 ${n.read ? '' : 'unread'}" data-act="readOne" data-id="${esc(n.id)}"><div class="av">${ico(NGROUP[n.type] === 'order' ? 'wallet' : NGROUP[n.type] === 'team' ? 'users' : NGROUP[n.type] === 'cust' ? 'contact' : 'bell')}</div><div class="mid"><b>${esc(n.title)}</b><span style="color:var(--ink2);font-size:13px">${esc(n.body)}</span><span>${fmt(n.created_at)}</span></div>
+      <div class="end nt-act">${n.read ? '' : pill('Mới', 'p-info')}<button class="btn sm line" data-act="${n.read ? 'unreadOne' : 'readOne'}" data-id="${esc(n.id)}">${n.read ? 'Đánh dấu chưa đọc' : 'Đánh dấu đã đọc'}</button></div></div>`).join('')}</div>` : empty(S.noticeFilter === 'unread' ? 'Bạn đã đọc hết thông báo' : 'Chưa có thông báo')}</div>`;
+}
+async function markNotif(ids, read) {
+  try { await api(read ? '/notifications/read' : '/notifications/unread', { method: 'POST', body: ids ? { ids } : {} }); } catch (e) { return toast(e.message); }
+  (S.notices || []).forEach((n) => { if (!ids || ids.includes(n.id)) n.read = read; }); cset('notifs', S.notices);
+  S.today.notifications.unread = (S.notices || []).filter((n) => !n.read).length; shell();
+}
+
+/* ---------- Bảng hoa hồng ---------- */
+async function vRates() {
+  S.catalog = S.catalog || await load('catalog', '/catalog'); const C = S.catalog;
+  const m = C.period ? `${C.period.slice(5)}/${C.period.slice(0, 4)}` : 'hiện tại';
+  const base = C.base_rate != null ? C.base_rate + '%' : 'N/A';
+  const famOf = Object.fromEntries((C.families || []).flatMap((f) => f.products.map((p) => [f.group + p, p])));
+  const rows = BR_ORDER.filter((g) => C.lines.some((l) => l.group === g)).map((g) => `<tr class="grp"><td colspan="5"><span class="bchip ${BR[g].c}">${BR[g].n}</span></td></tr>` + C.lines.filter((l) => l.group === g).map((l) => `<tr><td class="nm"><b>${esc(l.name)}</b><span>${esc(famOf[g + l.family] || l.family || '')}</span></td><td class="r">${base}</td><td class="r">${l.coef == null ? '<span class="mut">N/A</span>' : String(l.coef).replace('.', ',')}</td><td class="r hlc">${l.rate == null ? '<span class="na">N/A</span>' : `<b>${l.rate}%</b>`}</td></tr>`).join('')).join('');
+  const cardsM = BR_ORDER.filter((g) => C.lines.some((l) => l.group === g)).map((g) => `<div class="card"><h3><span class="bchip ${BR[g].c}">${BR[g].n}</span></h3><div class="list">${C.lines.filter((l) => l.group === g).map((l) => `<div class="item plain"><div class="mid"><b>${esc(l.name)}</b><span>Cố định ${base}, hệ số ${l.coef == null ? 'N/A' : String(l.coef).replace('.', ',')}</span></div><div class="end"><span class="ratebig ${l.rate == null ? 'na' : ''}">${l.rate == null ? 'N/A' : l.rate + '%'}</span></div></div>`).join('')}</div></div>`).join('');
+  return `<div class="rate-hero"><div><span>%DSC cố định</span><b>${base}</b></div><div class="op">×</div><div><span>Hệ số tháng ${m}</span><b>theo sản phẩm</b></div><div class="op">=</div><div class="on"><span>%DSC tháng ${m}</span><b>Hoa hồng thực nhận</b></div></div>
+    <p class="mut" style="margin:0;font-size:13px">Hoa hồng của mỗi đơn bằng giá trị đơn nhân với %DSC tháng hiện tại của sản phẩm (đã làm tròn theo bảng). Số liệu tạm tính, đối soát vào cuối kỳ. Sản phẩm N/A chưa có hệ số.</p>
+    <div class="card flush only-d"><table class="tbl rtbl"><thead><tr><th>Sản phẩm</th><th class="r">%DSC cố định</th><th class="r">Hệ số tháng ${m}</th><th class="r hlc">%DSC tháng ${m}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="only-m" style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)">${cardsM}</div>`;
+}
+
+/* ---------- ICAN Learning Platform ---------- */
+const PROVINCES = ['An Giang', 'Bà Rịa - Vũng Tàu', 'Bắc Giang', 'Bắc Kạn', 'Bạc Liêu', 'Bắc Ninh', 'Bến Tre', 'Bình Định', 'Bình Dương', 'Bình Phước', 'Bình Thuận', 'Cà Mau', 'Cần Thơ', 'Cao Bằng', 'Đà Nẵng', 'Đắk Lắk', 'Đắk Nông', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Giang', 'Hà Nam', 'Hà Nội', 'Hà Tĩnh', 'Hải Dương', 'Hải Phòng', 'Hậu Giang', 'Hòa Bình', 'Hưng Yên', 'Khánh Hòa', 'Kiên Giang', 'Kon Tum', 'Lai Châu', 'Lâm Đồng', 'Lạng Sơn', 'Lào Cai', 'Long An', 'Nam Định', 'Nghệ An', 'Ninh Bình', 'Ninh Thuận', 'Phú Thọ', 'Phú Yên', 'Quảng Bình', 'Quảng Nam', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 'Sóc Trăng', 'Sơn La', 'Tây Ninh', 'Thái Bình', 'Thái Nguyên', 'Thanh Hóa', 'Thừa Thiên Huế', 'Tiền Giang', 'TP. Hồ Chí Minh', 'Trà Vinh', 'Tuyên Quang', 'Vĩnh Long', 'Vĩnh Phúc', 'Yên Bái'];
+const ICAN_ST = { pending_sync: ['Chờ đồng bộ', 'p-warn'], active: ['Đang hoạt động', 'p-ok'] };
+async function vIcan() {
+  S.ican = await load('ican', '/ican/accounts'); const d = S.ican;
+  const tabs = [['new', 'Tạo mới tài khoản', 'plus'], ['store', 'Kho tài khoản', 'users'], ['study', 'Thông tin học tập', 'chart']];
+  const head = `<div class="ican-hero"><div><span class="eyebrow">ICAN Learning</span><h2>Nền tảng học tập ICAN</h2><p>Tạo tài khoản học cho khách hàng, quản lý tài khoản đã tạo và theo dõi tiến độ học tập.</p></div><div class="ih-stats"><div><b>${d.items.length}</b><span>Tài khoản</span></div><div><b>${d.items.filter((x) => x.learning.length).length}</b><span>Đang học</span></div></div></div>
+    <div class="seg ican-tabs">${tabs.map(([k, l, i]) => `<button class="${S.icanTab === k ? 'on' : ''}" data-act="icantab" data-k="${k}">${ico(i)}${l}</button>`).join('')}</div>`;
+  const links = `<div class="card"><h3>Đăng nhập mua khoá học hoặc học tập theo sản phẩm</h3><div class="plinks">${d.links.map((l) => `<a class="plink t-${esc(l.tone || 'blue')}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}${ico('ext')}</a>`).join('')}</div></div>`;
+  if (S.icanTab === 'new') return head + icanForm() + links;
+  if (S.icanTab === 'study') return head + icanStudy(d.items);
+  const q = S.icanQ, f = (v, x) => !v || String(x || '').toLowerCase().includes(String(v).toLowerCase());
+  const rows = d.items.filter((x) => f(q.name, x.full_name) && f(q.email, x.email) && f(q.phone, x.phone) && f(q.user, x.username));
+  const pages = Math.max(1, Math.ceil(rows.length / S.icanSize)); S.icanPage = Math.min(S.icanPage, pages - 1);
+  const pageRows = rows.slice(S.icanPage * S.icanSize, (S.icanPage + 1) * S.icanSize);
+  const filt = `<form class="card ifilter" id="icf"><div class="ifl"><div class="fld"><label>Tên học viên</label><input name="name" value="${esc(q.name || '')}" placeholder="Nhập tên học viên"></div><div class="fld"><label>Email</label><input name="email" value="${esc(q.email || '')}" placeholder="Nhập email"></div><div class="fld"><label>Số điện thoại</label><input name="phone" value="${esc(q.phone || '')}" placeholder="Nhập số điện thoại"></div><div class="fld"><label>Tài khoản</label><input name="user" value="${esc(q.user || '')}" placeholder="Nhập tên tài khoản"></div></div>
+    <div class="ifa"><button type="button" class="btn line" data-act="icanReset">Cài lại</button><button class="btn">${ico('search')}Áp dụng</button></div></form>`;
+  const tbl = `<div class="card flush">${rows.length ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Tài khoản ICAN Learning</th><th>Họ và tên</th><th>Số điện thoại</th><th>Email</th><th>Ngày sinh</th><th>Người đại diện</th><th>Trạng thái</th><th>Ngày tạo</th></tr></thead><tbody>${pageRows.map((x) => `<tr class="click" data-act="icanView" data-id="${esc(x.id)}"><td><b>${esc(x.username)}</b></td><td class="nm"><b>${esc(x.full_name)}</b><span>${esc(x.gender_name)}</span></td><td style="white-space:nowrap">${esc(x.dial_code)} ${esc(String(x.phone).replace(/^0/, ''))}</td><td>${esc(x.email)}</td><td>${dmy(x.dob)}</td><td class="nm"><b style="font-weight:500">${esc(x.rep_name)}</b><span>${esc(x.rep_phone)}</span></td><td>${pill(...(ICAN_ST[x.status] || [x.status, 'p-mut']))}</td><td>${fday(x.created_at)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="pager"><span>Dòng trên trang <select data-act-change="icanSize" class="sel">${[5, 10, 20, 50].map((n) => `<option ${S.icanSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></span><span>${S.icanPage * S.icanSize + 1} đến ${Math.min(rows.length, (S.icanPage + 1) * S.icanSize)} của ${rows.length}</span><button class="icon-btn" data-act="icanPg" data-k="-1" ${S.icanPage ? '' : 'disabled'} aria-label="Trang trước">${ico('back')}</button><button class="icon-btn flip" data-act="icanPg" data-k="1" ${S.icanPage < pages - 1 ? '' : 'disabled'} aria-label="Trang sau">${ico('back')}</button></div>`
+    : empty(d.items.length ? 'Không có tài khoản khớp bộ lọc' : 'Chưa có tài khoản. Chuyển sang Tạo mới tài khoản để tạo tài khoản đầu tiên.')}</div>`;
+  return head + filt + tbl + links;
+}
+function icanForm() {
+  const opt = (arr) => arr.map((p) => `<option>${esc(p)}</option>`).join('');
+  return `<form id="icn" class="ican-form" autocomplete="off">
+    <div class="card"><h3>Hồ sơ học viên</h3><div class="g2">
+      <div class="fld"><label>Họ *</label><input name="last_name" required placeholder="Nguyễn"></div><div class="fld"><label>Tên *</label><input name="first_name" required placeholder="Minh Khang"></div>
+      <div class="fld"><label>Ngày sinh *</label><input name="dob" type="date" required max="${todayVN()}"></div><div class="fld"><label>Giới tính *</label><select name="gender" required><option value="">Chọn giới tính</option><option value="male">Nam</option><option value="female">Nữ</option><option value="other">Khác</option></select></div>
+      <div class="fld"><label>Email *</label><input name="email" type="email" required placeholder="email@vidu.com"></div><div class="fld"><label>Số điện thoại *</label><div class="dial"><span>+84</span><input name="phone" type="tel" required placeholder="912 345 678"></div></div>
+      <div class="fld"><label>Mật khẩu * (tối thiểu 8 ký tự)</label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div><div class="fld"><label>Xác nhận mật khẩu *</label><input name="password_confirm" type="password" minlength="8" required autocomplete="new-password"></div></div></div>
+    <div class="cols one-one"><div class="card"><h3>Địa chỉ</h3><div style="display:grid;gap:14px"><div class="fld"><label>Tỉnh / Thành phố *</label><select name="province" required><option value="">Chọn Tỉnh / Thành phố</option>${opt(PROVINCES)}</select></div><div class="fld"><label>Địa chỉ</label><textarea name="address" rows="3" placeholder="Số nhà, đường, phường/xã"></textarea></div></div></div>
+      <div class="card"><h3>Người đại diện</h3><div style="display:grid;gap:14px"><div class="g2"><div class="fld"><label>Tên người đại diện *</label><input name="rep_name" required></div><div class="fld"><label>Email người đại diện *</label><input name="rep_email" type="email" required></div></div><div class="fld"><label>Số điện thoại người đại diện *</label><div class="dial"><span>+84</span><input name="rep_phone" type="tel" required></div></div></div></div></div>
+    <div class="err" id="icn-err"></div>
+    <div class="form-act"><span class="mut" style="font-size:12px;margin-right:auto">Chế độ giả lập: tài khoản được lưu trong AMS với trạng thái Chờ đồng bộ, chưa gửi sang hệ thống ICAN.</span><button type="reset" class="btn line">Cài lại</button><button class="btn" id="icn-go">${ico('plus')}Đăng ký tài khoản</button></div></form>`;
+}
+function icanStudy(items) {
+  if (!items.length) return `<div class="card">${empty('Chưa có học viên nào được gán cho đại sứ này.')}</div>`;
+  return `<div class="gal">${items.map((x) => `<div class="card study"><div class="who" style="margin-bottom:12px"><div class="avt">${esc(initials(x.full_name))}</div><div class="t"><b>${esc(x.full_name)}</b><span>${esc(x.username)}, ${esc(x.phone)}</span></div>${pill(...(ICAN_ST[x.status] || [x.status, 'p-mut']))}</div>
+    ${x.learning.length ? x.learning.map((l) => { const pct = l.sessions_total ? Math.round((l.sessions_done / l.sessions_total) * 100) : 0; return `<div class="course"><div class="ch"><b>${esc(l.course)}</b><span>${esc(l.teacher || '')}</span></div><div class="bar ${pct >= 100 ? 'ok' : ''}"><i style="width:${pct}%"></i></div>
+      <div class="cs"><span>${l.sessions_done}/${l.sessions_total} buổi (${pct}%)</span>${l.attendance != null ? `<span>Chuyên cần ${l.attendance}%</span>` : ''}${l.score ? `<span>Đánh giá: ${esc(l.score)}</span>` : ''}<span>Học gần nhất ${dmy(l.last_active)}</span></div></div>`; }).join('') : `<div class="empty" style="padding:16px">Chưa có dữ liệu học tập. Học viên chưa kích hoạt khoá học.</div>`}</div>`).join('')}</div>`;
+}
+function icanViewSheet(id) {
+  const x = (S.ican.items || []).find((a) => a.id === id); if (!x) return;
+  const row = (l, v) => `<div class="item plain"><div class="mid kv"><span>${l}</span><b>${esc(v || 'Chưa có')}</b></div></div>`;
+  sheet(`<h2>${esc(x.full_name)}<button class="x" data-act="close" aria-label="Đóng">✕</button></h2><div>${pill(...(ICAN_ST[x.status] || [x.status, 'p-mut']))}</div>
+    <div class="card" style="background:#fafbfd;box-shadow:none"><div class="list">${row('Tài khoản ICAN Learning', x.username)}${row('Ngày sinh, giới tính', `${dmy(x.dob)}, ${x.gender_name}`)}${row('Số điện thoại', x.dial_code + ' ' + String(x.phone).replace(/^0/, ''))}${row('Email', x.email)}${row('Địa chỉ', [x.address, x.province].filter(Boolean).join(', '))}${row('Người đại diện', `${x.rep_name}, ${x.rep_phone}, ${x.rep_email}`)}</div></div>
+    <button class="btn ghost block" data-act="icanStudyGo">${ico('chart')}Xem thông tin học tập</button>`);
 }
 
 /* ---------- Cửa sổ nhỏ ---------- */
@@ -416,18 +529,31 @@ function pwSheet(force) {
     <form id="pf" style="display:grid;gap:14px"><div class="fld"><label>Mật khẩu hiện tại</label><input name="current" type="password" required autocomplete="current-password"></div><div class="fld"><label>Mật khẩu mới (tối thiểu 8 ký tự)</label><input name="next" type="password" minlength="8" required autocomplete="new-password"></div><div class="err" id="pe"></div><button class="btn block">Lưu mật khẩu</button></form>`, { lock: !!force });
   $('#pf').onsubmit = async (e) => { e.preventDefault(); try { await api('/auth/change-password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); closeSheet(); toast('Đã đổi mật khẩu'); S.today.me.must_change_password = false; } catch (er) { $('#pe').textContent = er.message; } };
 }
-async function notifSheet() {
-  let list; try { list = await load('notifs', '/notifications'); } catch (e) { return toast(e.message); }
-  sheet(`<h2>Thông báo<button class="x" data-act="close" aria-label="Đóng">✕</button></h2>${list.length ? list.map((n) => `<div class="nt ${n.read ? '' : 'unread'}"><b>${esc(n.title)}</b>${esc(n.body)}<span>${fmt(n.created_at)}</span></div>`).join('') : empty('Chưa có thông báo')}`);
-  if (list.some((n) => !n.read)) { try { await api('/notifications/read', { method: 'POST', body: {} }); S.today.notifications.unread = 0; shell(); } catch { /* offline */ } }
+function profileSheet() {
+  const me = S.today.me;
+  sheet(`<h2>Sửa thông tin cá nhân<button class="x" data-act="close" aria-label="Đóng">✕</button></h2>
+    <form id="prf" style="display:grid;gap:14px"><div class="fld"><label>Họ và tên</label><input value="${esc(me.name)}" disabled></div>
+      <div class="fld"><label>Số điện thoại</label><input name="phone" type="tel" value="${esc(me.phone || '')}" required autocomplete="tel"></div>
+      <div class="fld"><label>Email</label><input name="email" type="email" value="${esc(me.email || '')}" required autocomplete="email"></div>
+      <p class="mut" style="margin:0;font-size:12px">Số điện thoại và email cũng là thông tin đăng nhập. Họ tên và mã đại sứ chỉ Agent Success được đổi.</p>
+      <div class="err" id="prf-e"></div><button class="btn block">Lưu thay đổi</button></form>`);
+  $('#prf').onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { const r = await api('/me', { method: 'PATCH', body: f }); Object.assign(S.today.me, { phone: r.phone, email: r.email }); cset('today', S.today); closeSheet(); toast('Đã cập nhật thông tin'); shell(); } catch (er) { $('#prf-e').textContent = er.message; } };
 }
-async function rates() {
-  try { S.catalog = S.catalog || await load('catalog', '/catalog'); } catch (e) { return toast(e.message); }
-  const groups = {}; S.catalog.lines.forEach((l) => (groups[l.group] = groups[l.group] || []).push(l));
-  const names = { funix: 'FUNIX', hocmai: 'HOCMAI', icanconnect: 'ICAN' };
-  sheet(`<h2>Bảng hoa hồng${S.catalog.period ? ', kỳ ' + esc(S.catalog.period) : ''}<button class="x" data-act="close" aria-label="Đóng">✕</button></h2>
-    <p style="margin:0;font-size:13px;color:var(--mut)">Hoa hồng bằng giá trị đơn nhân với tỉ lệ của dòng sản phẩm. Số liệu tạm tính, đối soát vào cuối kỳ.</p>
-    ${Object.entries(groups).map(([g, ls]) => `<div class="card" style="background:#fafbfd;box-shadow:none"><h3>${esc(names[g] || g)}</h3><div class="list">${ls.map((l) => `<div class="item plain"><div class="mid"><b>${esc(l.name)}</b></div><div class="end">${l.rate == null ? pill('N/A', 'p-mut') : pill(l.rate + '%', 'p-ok')}</div></div>`).join('')}</div></div>`).join('')}`);
+// Ảnh đại diện: cắt vuông giữa và thu về 256px trên trình duyệt trước khi gửi
+function pickAvatar() {
+  const inp = $('#av-file'); if (!inp) return; inp.value = '';
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 8e6) return toast('Ảnh quá lớn, hãy chọn ảnh dưới 8MB');
+    const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = async () => { const n = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 256, 256); URL.revokeObjectURL(url);
+      const data = c.toDataURL('image/jpeg', 0.86);
+      sheet(`<h2>Ảnh đại diện mới<button class="x" data-act="close" aria-label="Đóng">✕</button></h2><div style="display:grid;place-items:center"><img src="${data}" alt="" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:4px solid var(--pri5)"></div>
+        <div class="two">${S.today.me.avatar ? '<button class="btn danger" id="av-rm">Gỡ ảnh</button>' : '<button class="btn line" data-act="close">Huỷ</button>'}<button class="btn" id="av-ok">Lưu ảnh</button></div>`);
+      const save = async (v) => { try { await api('/me', { method: 'PATCH', body: { avatar: v } }); S.today.me.avatar = v; cset('today', S.today); closeSheet(); toast(v ? 'Đã cập nhật ảnh đại diện' : 'Đã gỡ ảnh đại diện'); shell(); } catch (er) { toast(er.message); } };
+      $('#av-ok').onclick = () => save(data); if ($('#av-rm')) $('#av-rm').onclick = () => save(null); };
+    img.onerror = () => toast('Không đọc được ảnh'); img.src = url; };
+  inp.click();
 }
 async function share(text) {
   try { if (navigator.share) return await navigator.share({ title: 'Galaxy Education', text: 'Đăng ký hoặc tìm hiểu cùng Galaxy Education', url: text }); } catch { return; }
@@ -449,7 +575,22 @@ const acts = {
   go: (el) => go(el.dataset.k),
   ofilter: (el) => { S.orderFilter = el.dataset.k; view(); },
   order: async (el) => { if (!S.orders) { try { S.orders = await load('orders_', '/orders?size=100'); } catch (e) { return toast(e.message); } } orderSheet(el.dataset.id); },
-  rates, newOrder, addContact, addProspect, goal: goalSheet, pw: () => pwSheet(false), notifs: notifSheet, close: closeSheet,
+  rates: () => go('rates'), newOrder, addContact, addProspect, goal: goalSheet, pw: () => pwSheet(false), notifs: () => go('notices'), close: closeSheet,
+  profile: profileSheet, avatarPick: pickAvatar,
+  togglePw: (el) => { const i = $('#l-pw'); i.type = i.type === 'password' ? 'text' : 'password'; el.classList.toggle('on', i.type === 'text'); },
+  ranktab: (el) => { S.rankTab = el.dataset.k; view(); },
+  brandCamp: (el) => brandCampSheet(el.dataset.k),
+  ressec: (el) => { S.resSec = el.dataset.k; S.resCat = ''; view(); },
+  resbrand: (el) => { S.resBrand = el.dataset.k; S.resCat = ''; view(); },
+  readAll: () => markNotif(null, true),
+  readOne: (el) => { const n = (S.notices || []).find((x) => x.id === el.dataset.id); if (n && !n.read) markNotif([n.id], true); },
+  unreadOne: (el) => markNotif([el.dataset.id], false),
+  icantab: (el) => { S.icanTab = el.dataset.k; shell(); },
+  icanGo: (el) => { S.icanTab = el.dataset.k; go('ican'); },
+  icanReset: () => { S.icanQ = {}; S.icanPage = 0; view(); },
+  icanPg: (el) => { S.icanPage = Math.max(0, S.icanPage + +el.dataset.k); view(); },
+  icanView: (el) => icanViewSheet(el.dataset.id),
+  icanStudyGo: () => { closeSheet(); S.icanTab = 'study'; shell(); },
   scope: (el) => { S.scope = el.dataset.k; view(); },
   ctab: (el) => { S.cTab = el.dataset.k; view(); },
   nfilter: (el) => { S.noticeFilter = el.dataset.k; view(); },
@@ -467,11 +608,21 @@ const acts = {
     try { await api(`/orders/${el.dataset.id}/complete-deposit`, { method: 'POST', body: {} }); closeSheet(); toast('Đã hoàn thiện cọc'); S.orders = null; await refresh(); } catch (e) { toast(e.message); el.disabled = false; }
   },
 };
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && acts[el.dataset.act]) { if (el.tagName === 'A') return; e.preventDefault(); acts[el.dataset.act](el); } });
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && acts[el.dataset.act]) { if (el.tagName === 'A') return; e.preventDefault(); e.stopPropagation(); if (el.dataset.act === 'go') closeSheet(); acts[el.dataset.act](el); } });
+document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'icf') { e.preventDefault(); S.icanQ = Object.fromEntries(new FormData(e.target)); S.icanPage = 0; return view(); }
+  if (e.target.id !== 'icn') return; e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target)); const b = $('#icn-go'); $('#icn-err').textContent = '';
+  if (f.password !== f.password_confirm) { $('#icn-err').textContent = 'Mật khẩu xác nhận không khớp'; return; }
+  b.disabled = true;
+  try { const a = await api('/ican/accounts', { method: 'POST', body: f }); toast('Đã tạo tài khoản ' + a.username); S.icanTab = 'store'; S.icanPage = 0; shell(); }
+  catch (er) { $('#icn-err').textContent = er.message; b.disabled = false; }
+});
 document.addEventListener('change', async (e) => {
   const el = e.target.closest('[data-act-change]'); if (!el) return; const k = el.dataset.actChange;
   if (k === 'obrand') { S.orderBrand = el.value; return view(); }
   if (k === 'rescamp') { S.resCamp = el.value; return view(); }
+  if (k === 'icanSize') { S.icanSize = +el.value; S.icanPage = 0; return view(); }
   const path = k === 'clevel' ? '/contacts/' : k === 'plevel' ? '/prospects/' : null; if (!path) return;
   try { await api(path + el.dataset.id, { method: 'PATCH', body: { level: +el.value } }); toast('Đã cập nhật'); if (k === 'plevel') { S.prospects = null; try { S.today = await load('today', '/today'); } catch { /* offline */ } } } catch (er) { toast(er.message); }
 });
@@ -481,7 +632,7 @@ async function boot(forcePw) {
   const h = location.hash.slice(1);
   if (h === 'rank') { S.tab = 'team'; S.teamTab = 'rank'; } else if (V[h]) S.tab = h;
   try { S.today = await load('today', '/today'); } catch (e) { if (e.status === 401) return showLogin(); if (!cget('today')) return showLogin('Không kết nối được máy chủ'); }
-  shell(); if (forcePw || S.today.me.must_change_password) pwSheet(true); else if (h === 'rates') rates();
+  shell(); if (forcePw || S.today.me.must_change_password) pwSheet(true);
   flush();
 }
 window.addEventListener('online', async () => { await flush(); refresh(); });

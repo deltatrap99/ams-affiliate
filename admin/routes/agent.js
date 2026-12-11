@@ -5,6 +5,7 @@ const QRCode = require('qrcode');
 const store = require('../lib/store');
 const cfg = require('../lib/config');
 const d = require('../lib/domain');
+const ican = require('../lib/ican');
 const { hashPassword, verifyPassword, parseCookies, limiter } = require('../lib/auth');
 
 const TTL = 14 * 24 * 3600 * 1000; // PWA: giữ đăng nhập 14 ngày
@@ -62,6 +63,32 @@ router.post('/auth/change-password', wrap((req) => {
   return { ok: true };
 }));
 
+// Hồ sơ: đại sứ tự đổi ảnh đại diện, số điện thoại, email
+const AVATAR = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+router.patch('/me', wrap((req) => {
+  const b = req.body || {}; const agents = store.read('agents'); const a = agents.find((x) => x.id === req.agent.id);
+  const others = agents.filter((x) => x.id !== a.id);
+  if (b.avatar !== undefined) {
+    if (b.avatar === null || b.avatar === '') a.avatar = null;
+    else if (!AVATAR.test(String(b.avatar)) || String(b.avatar).length > 400000) throw err(400, 'Ảnh đại diện không hợp lệ hoặc quá lớn (tối đa khoảng 300KB)');
+    else a.avatar = b.avatar;
+  }
+  if (b.phone !== undefined) {
+    const ph = normPhone(b.phone);
+    if (ph.length < 9 || ph.length > 11) throw err(400, 'Số điện thoại không hợp lệ');
+    if (others.some((x) => normPhone(x.phone) === ph)) throw err(409, 'Số điện thoại đã được đại sứ khác sử dụng');
+    a.phone = ph;
+  }
+  if (b.email !== undefined) {
+    const em = norm(b.email);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw err(400, 'Email không hợp lệ');
+    if (others.some((x) => x.email === em)) throw err(409, 'Email đã được đại sứ khác sử dụng');
+    a.email = em;
+  }
+  a.profile_updated_at = new Date().toISOString(); store.write('agents', agents);
+  return { ok: true, avatar: a.avatar || null, phone: a.phone, email: a.email };
+}));
+
 router.get('/today', wrap((req) => { const t = d.agentToday(req.agent.id); t.me.recruit_link = recruitLink(req, req.agent); return t; }));
 router.put('/goal', wrap((req) => {
   const g = Math.round(Number(req.body && req.body.target));
@@ -84,9 +111,9 @@ router.post('/orders/:id/complete-deposit', wrap((req) => {
 router.get('/catalog', wrap(() => {
   const cat = store.read('catalog'); const now = new Date().toISOString(); const cs = require('../lib/catalog-seed');
   return {
-    groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null,
+    groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null, base_rate: (d.commissionTable(now) || {}).base_rate ?? null,
     families: cs.FAMILIES.map(([group, list]) => ({ group, brand: cfg.PRODUCT_GROUPS[group], products: list })),
-    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, family: cs.familyOf(l.id), rate: d.commissionFor(100, l.id, now).rate, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
+    lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, family: cs.familyOf(l.id), rate: d.commissionFor(100, l.id, now).rate, coef: d.commissionFor(100, l.id, now).coef, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
   };
 }));
 
@@ -119,8 +146,16 @@ router.post('/prospects', wrap((req, res) => { res.status(201); const p = d.crea
 router.patch('/prospects/:id', wrap((req) => { d.setProspectLevel(req.params.id, req.body && req.body.level, 'Đại sứ cập nhật', req.agent.id); return { ok: true }; }));
 
 // Chiến dịch và tài nguyên nội dung (do admin quản lý trong CMS)
-router.get('/campaigns', wrap(() => store.read('campaigns', []).filter((c) => c.status !== 'draft').map(({ kpis, ...c }) => c)));
-router.get('/contents', wrap(() => store.read('contents', []).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))));
+// brand: icanconnect | hocmai | funix | program (chương trình chung như School Summit, Galaxy Elite Awards). visible=false thì ẩn khỏi cổng.
+const BRAND_TAG = [[/\[(ICAN|ICANCONNECT|ICANKID)/i, 'icanconnect'], [/\[HOCMAI/i, 'hocmai'], [/\[FUNIX/i, 'funix']];
+const brandOf = (c) => c.brand || (BRAND_TAG.find(([re]) => re.test(c.name || '')) || [])[1] || 'program';
+router.get('/campaigns', wrap(() => store.read('campaigns', []).filter((c) => c.status !== 'draft' && c.visible !== false && c.visible !== 'false')
+  .map(({ kpis, ...c }) => ({ ...c, brand: brandOf(c) })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))));
+router.get('/contents', wrap(() => {
+  const camps = Object.fromEntries(store.read('campaigns', []).map((c) => [c.id, c]));
+  return store.read('contents', []).filter((x) => x.visible !== false && x.visible !== 'false').slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .map((x) => ({ ...x, section: x.section || 'admission', brand: x.brand || (camps[x.campaign_id] ? brandOf(camps[x.campaign_id]) : null) }));
+}));
 
 // Thông báo
 router.get('/notifications', wrap((req) => store.read('notifications').filter((n) => n.to === req.agent.id).slice(-100).reverse()));
@@ -130,6 +165,17 @@ router.post('/notifications/read', wrap((req) => {
   for (const x of list) if (x.to === req.agent.id && !x.read && (!ids || ids.includes(x.id))) { x.read = true; n++; }
   store.write('notifications', list); return { marked: n };
 }));
+
+router.post('/notifications/unread', wrap((req) => {
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
+  const list = store.read('notifications'); let n = 0;
+  for (const x of list) if (x.to === req.agent.id && x.read && ids.includes(x.id)) { x.read = false; n++; }
+  store.write('notifications', list); return { marked: n };
+}));
+
+// ICAN Learning Platform (giả lập, chưa nối API ICAN)
+router.get('/ican/accounts', wrap((req) => ({ items: ican.listAccounts(req.agent.id), links: ican.links() })));
+router.post('/ican/accounts', wrap((req, res) => { res.status(201); return ican.createAccount(req.body, req.agent.id); }));
 
 router.get('/library', wrap(() => store.read('library')));
 

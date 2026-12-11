@@ -175,9 +175,12 @@ function renderCampaigns() {
       <tr>
         <td>
           <div class="bold">${camp.name}</div>
-          <div class="sub">${[camp.product, camp.region].filter(Boolean).join(', ')}</div>
+          <div class="sub">${[BRAND_LABEL[camp.brand || guessBrand(camp)], camp.product || camp.product_name, camp.region].filter(Boolean).join(', ')}</div>
         </td>
-        <td><span class="badge-status ${statusClass}">${statusText}</span></td>
+        <td><span class="badge-status ${statusClass}">${statusText}</span>
+          <button class="btn btn-xs ${camp.visible === false || camp.visible === 'false' ? 'btn-outline' : 'btn-primary'}" style="margin-top:6px;display:block" onclick="toggleVisible('${camp.id}')" title="Bật hoặc tắt hiển thị trên cổng đại sứ">
+            <i class="fas ${camp.visible === false || camp.visible === 'false' ? 'fa-eye-slash' : 'fa-eye'}"></i> ${camp.visible === false || camp.visible === 'false' ? 'Đang ẩn' : 'Đang hiển thị'}
+          </button></td>
         <td style="font-size:12px">${trackingText}</td>
         <td class="bold">${leadCount}</td>
         <td style="font-weight:600;color:var(--green-dk)">${revenue > 0 ? formatCompact(revenue) : '—'}</td>
@@ -192,6 +195,15 @@ function renderCampaigns() {
       </tr>
     `;
   }).join('');
+}
+
+const BRAND_LABEL = { icanconnect: 'ICAN', hocmai: 'HOCMAI', funix: 'FUNiX', program: 'Chương trình chung' };
+function guessBrand(c) { const n = String((c && c.name) || ''); return /\[(ICAN|ICANCONNECT|ICANKID)/i.test(n) ? 'icanconnect' : /\[HOCMAI/i.test(n) ? 'hocmai' : /\[FUNIX/i.test(n) ? 'funix' : 'program'; }
+async function toggleVisible(id) {
+  const c = campaigns.find((x) => x.id === id); if (!c) return;
+  const visible = c.visible === false || c.visible === 'false';
+  try { await apiPut(`/campaigns/${id}`, { visible, brand: c.brand || guessBrand(c) }); showToast(visible ? 'Đã hiển thị trên cổng đại sứ' : 'Đã ẩn khỏi cổng đại sứ', 'success'); await loadCampaigns(); }
+  catch (e) { showToast('Không cập nhật được', 'error'); }
 }
 
 // === Campaign Form Modal ===
@@ -210,6 +222,30 @@ function openCampaignForm(id) {
       <div class="form-group">
         <label class="form-label">Tên chiến dịch <span class="required">*</span></label>
         <input class="form-input" name="name" value="${camp.name || ''}" placeholder="Nhập tên chiến dịch" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Thương hiệu trên cổng đại sứ</label>
+          <select class="form-select" name="brand">
+            ${[['icanconnect', 'ICAN'], ['hocmai', 'HOCMAI'], ['funix', 'FUNiX'], ['program', 'Chương trình chung (School Summit, Galaxy Elite Awards...)']].map(([k, l]) => `<option value="${k}" ${(camp.brand || guessBrand(camp)) === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hiển thị trên cổng đại sứ</label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px 0;font-size:13px;cursor:pointer"><input type="checkbox" name="visible" ${camp.visible === false || camp.visible === 'false' ? '' : 'checked'} style="width:18px;height:18px"> Đại sứ nhìn thấy chiến dịch này</label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Link mở khi đại sứ bấm vào (không bắt buộc)</label>
+          <input class="form-input" name="external_url" value="${camp.external_url || ''}" placeholder="VD: https://ams.hocmai.com/schoolsummit">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Thứ tự hiển thị</label>
+          <input class="form-input" name="order" type="number" value="${camp.order ?? ''}" placeholder="Số nhỏ hiện trước">
+        </div>
       </div>
 
       <div class="form-group">
@@ -321,7 +357,7 @@ function openCampaignForm(id) {
         </div>
         <div class="form-group">
           <label class="form-label">Hoa hồng %</label>
-          <input class="form-input" name="commission_rate" value="${camp.commission_rate || ''}" placeholder="VD: 10" type="number" step="0.1">
+          <input class="form-input" name="commission_rate" value="${camp.commission_rate ?? ''}" placeholder="VD: 10 hoặc +2%">
         </div>
       </div>
 
@@ -538,7 +574,9 @@ async function saveCampaign(e) {
   delete data.utm_source_type;
 
   // Convert commission_rate to number
-  if (data.commission_rate) data.commission_rate = parseFloat(data.commission_rate);
+  if (/^\d+(\.\d+)?$/.test(String(data.commission_rate || '').trim())) data.commission_rate = parseFloat(data.commission_rate);
+  data.visible = !!form.querySelector('[name=visible]').checked;
+  data.order = data.order === '' ? null : Number(data.order);
 
   try {
     if (editingCampaignId) {

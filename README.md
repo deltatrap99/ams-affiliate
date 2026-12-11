@@ -92,3 +92,12 @@ npm run demo   # tạo dữ liệu mẫu rồi chạy server tại http://localh
 - Admin: http://localhost:3000/admin/ (tài khoản admin hiện có)
 - Chỉ chạy server, không dữ liệu mẫu: `npm start`. Chạy test: `npm test`.
 - Muốn đổi dữ liệu mẫu: xoá các file sinh ra trong `admin/data/` (agents, orders, contacts... đã được git bỏ qua) rồi chạy lại `npm run demo`.
+
+### Các mục trong cổng đại sứ
+- Bảng hoa hồng: %DSC cố định, hệ số tháng và %DSC tháng hiện tại (lấy từ `commission_tables.json`).
+- Hồ sơ: đại sứ tự đổi ảnh đại diện, số điện thoại, email (`PATCH /api/agent/me`).
+- Xếp hạng: tab Tuyển sinh (doanh thu, học viên) và tab Tuyển dụng (số đại sứ mới mở mã trong tháng).
+- Tài nguyên nội dung: mục Tuyển sinh (mỗi thương hiệu HOCMAI, ICAN, FUNiX một dòng) và mục Tuyển dụng. Admin chọn mục và thương hiệu trong trang Nội dung.
+- Chiến dịch: theo 3 thương hiệu và Chương trình chung (School Summit, Galaxy Elite Awards). Admin chọn thương hiệu, bật hoặc tắt hiển thị, đặt link mở ngoài và thứ tự trong trang Chiến dịch.
+- Thông báo: đánh dấu đã đọc tất cả, đánh dấu đã đọc hoặc chưa đọc từng thông báo.
+- ICAN Learning Platform: tạo tài khoản học ICAN, kho tài khoản, thông tin học tập. Đang ở chế độ giả lập (lưu trong `ican_accounts.json`, trạng thái Chờ đồng bộ), chưa gọi API ICAN. Link sản phẩm đặt trong `settings.json` khoá `ican_links`.

@@ -28,6 +28,13 @@ pro(me, 'Đặng Bảo Ngọc', '0966000005', 'Tutoring', 'testsite', 3); pro(me
 pro(me, 'Vũ Đức Anh', '0966000007', 'Test Prep', 'testsite', 5); pro(me, 'Bùi Thanh Tâm', '0966000008', 'FUNiX Mentor', 'landing', 1);
 pro(n1, 'Ngô Phương Linh', '0966000011', 'Easy SPEAK', 'landing', 5); pro(n1, 'Đinh Công Minh', '0966000012', 'Tutoring', 'landing', 0);
 pro(n2, 'Lý Kim Chi', '0966000013', 'FUNiX Vocational', 'testsite', 4); pro(e1, 'Mai Anh Tuấn', '0966000014', 'Easy IELTS', 'landing', 0);
+const ican = require('../lib/ican'); store.write('ican_accounts', []);
+const icl = (o, learning) => { const a = ican.createAccount({ password: PW, province: 'Hà Nội', rep_name: 'Phụ huynh ' + o.first_name, rep_email: 'ph.' + o.email, ...o }, me.id); const l = store.read('ican_accounts'); l.find((x) => x.id === a.id).learning = learning; l.find((x) => x.id === a.id).status = 'active'; store.write('ican_accounts', l); };
+icl({ first_name: 'Minh Khang', last_name: 'Nguyễn', dob: '2015-04-12', gender: 'male', email: 'khang.ican@demo.vn', phone: '0955000001', rep_phone: '0955100001' },
+  [{ course: 'SpeakWell Get Ready 1', teacher: 'GV Việt Nam 1:1', sessions_done: 18, sessions_total: 40, attendance: 95, last_active: '2026-12-10', score: 'Tốt' }]);
+icl({ first_name: 'Bảo Anh', last_name: 'Trần', dob: '2012-09-03', gender: 'female', email: 'baoanh.ican@demo.vn', phone: '0955000002', rep_phone: '0955100002' },
+  [{ course: 'Easy PASS', teacher: 'Lớp nhóm Live Class', sessions_done: 6, sessions_total: 24, attendance: 83, last_active: '2026-12-08', score: 'Khá' }, { course: 'Easy IELTS Video', teacher: 'Tự học', sessions_done: 12, sessions_total: 30, attendance: null, last_active: '2026-12-09', score: null }]);
+icl({ first_name: 'Gia Huy', last_name: 'Lê', dob: '2016-01-20', gender: 'male', email: 'giahuy.ican@demo.vn', phone: '0955000003', rep_phone: '0955100003' }, []);
 d.runJobs();
 d.broadcast({ title: 'Họp đội chiều thứ Sáu', body: 'Mời các đại sứ tham gia họp trực tuyến lúc 15h.', segment: { upline_code: me.code } }, 'demo');
 console.log(`\nĐã tạo dữ liệu demo.\n  Cổng đại sứ: http://localhost:3000/agent.html  (đăng nhập ${me.code} / ${PW})\n  Admin:       http://localhost:3000/admin/\n`);

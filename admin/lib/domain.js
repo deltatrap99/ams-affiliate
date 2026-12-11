@@ -433,7 +433,7 @@ function agentToday(agentId, now = new Date()) {
     .filter((c) => !c.duplicate).sort((a, b) => a.days_left - b.days_left);
   const notifs = store.read('notifications').filter((n) => n.to === agentId);
   return {
-    me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, must_change_password: !!me.must_change_password },
+    me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, email: me.email, phone: me.phone, avatar: me.avatar || null, must_change_password: !!me.must_change_password },
     month: { key: ym, ...st, pending_commission: pending.reduce((a, o) => a + (commissionFor(o.amount, o.line_id, o.created_at).amount || 0), 0), pending_orders: pending.length, prev_commission: prev.commission, change_pct: prev.commission ? Math.round(((st.commission - prev.commission) / prev.commission) * 100) : null },
     trend, reports: agentReports(agentId, now),
     goal: { target: goal, achieved: st.commission, pct: goal ? Math.min(100, Math.round((st.commission / goal) * 100)) : 0, remaining: Math.max(0, goal - st.commission) },
@@ -535,7 +535,21 @@ function leaderboard(q = {}, now = new Date(), meId = null) {
     top_revenue: byRev.slice(0, 10), top_students: byStu.slice(0, 10),
     by_group: Object.fromEntries(Object.entries(grp).map(([g, m]) => [g, rank(Object.values(m), 'revenue').slice(0, 3)])), participants: rows.length,
   };
-  if (meId) { const a = byRev.find((r) => r.id === meId), b = byStu.find((r) => r.id === meId); out.me = { revenue_rank: a ? a.rank : null, students_rank: b ? b.rank : null, revenue: a ? a.revenue : 0, students: b ? b.students : 0 }; }
+  // Xếp hạng tuyển dụng: số đại sứ mới mở mã trong kỳ mà mình là upline trực tiếp.
+  const inPeriod = (iso) => iso && (q.from || q.to ? (!q.from || iso.slice(0, 10) >= q.from) && (!q.to || iso.slice(0, 10) <= q.to) : vnMonth(iso) === ym);
+  const rec = {};
+  for (const x of Object.values(agents)) {
+    if (!x.upline_id || !agents[x.upline_id] || !inPeriod(x.joined_at || x.registered_at)) continue;
+    const u = agents[x.upline_id];
+    const r = (rec[u.id] = rec[u.id] || { id: u.id, code: u.code, name: u.name, province: u.province, level: u.level, recruits: 0, team_size: Object.values(agents).filter((y) => y.upline_id === u.id).length });
+    r.recruits++;
+  }
+  const byRec = Object.values(rec).sort((a, b) => b.recruits - a.recruits || b.team_size - a.team_size).map((r, i) => ({ rank: i + 1, ...r }));
+  out.top_recruit = byRec.slice(0, 10); out.recruit_participants = byRec.length; out.recruits_total = byRec.reduce((a, r) => a + r.recruits, 0);
+  if (meId) {
+    const a = byRev.find((r) => r.id === meId), b = byStu.find((r) => r.id === meId), c = byRec.find((r) => r.id === meId);
+    out.me = { revenue_rank: a ? a.rank : null, students_rank: b ? b.rank : null, revenue: a ? a.revenue : 0, students: b ? b.students : 0, recruit_rank: c ? c.rank : null, recruits: c ? c.recruits : 0, team_size: Object.values(agents).filter((y) => y.upline_id === meId).length };
+  }
   return out;
 }
 

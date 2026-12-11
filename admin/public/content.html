@@ -148,7 +148,7 @@ function renderContent() {
 
   grid.innerHTML = filtered.map(item => {
     const camp = campaigns.find(c => c.id === item.campaign_id);
-    const campName = camp ? camp.name : 'Không xác định';
+    const campName = camp ? camp.name : item.section === 'recruit' ? 'Tuyển dụng đại sứ' : 'Không gắn chiến dịch';
 
     const categoryLabels = {
       'article': '📝 Bài viết',
@@ -193,10 +193,27 @@ function openContentForm(id) {
 
   const bodyHTML = `
     <form id="content-form" onsubmit="saveContent(event)">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mục trên cổng đại sứ</label>
+          <select class="form-select" name="section">
+            <option value="admission" ${item.section !== 'recruit' ? 'selected' : ''}>Tuyển sinh (theo thương hiệu của chiến dịch)</option>
+            <option value="recruit" ${item.section === 'recruit' ? 'selected' : ''}>Tuyển dụng đại sứ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Thương hiệu (khi không gắn chiến dịch)</label>
+          <select class="form-select" name="brand">
+            <option value="">Theo chiến dịch</option>
+            ${[['hocmai', 'HOCMAI'], ['icanconnect', 'ICAN'], ['funix', 'FUNiX']].map(([k, l]) => `<option value="${k}" ${item.brand === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
       <!-- Campaign Select -->
       <div class="form-group">
-        <label class="form-label">Chiến dịch <span class="required">*</span></label>
-        <select class="form-select" name="campaign_id" required>
+        <label class="form-label">Chiến dịch <span class="required">*</span> <span style="font-weight:400;color:#94a3b8">(không bắt buộc với mục Tuyển dụng)</span></label>
+        <select class="form-select" name="campaign_id">
           <option value="">— Chọn chiến dịch —</option>
           ${campaigns.map(c => `<option value="${c.id}" ${item.campaign_id === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
         </select>
@@ -448,8 +465,9 @@ async function saveContent(e) {
   const formData = new FormData(form);
   const data = Object.fromEntries(formData.entries());
 
-  if (!data.campaign_id) {
-    showToast('Vui lòng chọn chiến dịch!', 'error');
+  if (!data.brand) data.brand = null;
+  if (!data.campaign_id && data.section !== 'recruit' && !data.brand) {
+    showToast('Vui lòng chọn chiến dịch hoặc thương hiệu!', 'error');
     return;
   }
 

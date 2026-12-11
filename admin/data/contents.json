@@ -9,7 +9,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-25T10:00:00"
+    "created_at": "2026-06-25T10:00:00",
+    "section": "admission"
   },
   {
     "id": "ct-002",
@@ -21,7 +22,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-24T14:30:00"
+    "created_at": "2026-06-24T14:30:00",
+    "section": "admission"
   },
   {
     "id": "ct-003",
@@ -33,7 +35,8 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "",
-    "created_at": "2026-06-23T09:00:00"
+    "created_at": "2026-06-23T09:00:00",
+    "section": "admission"
   },
   {
     "id": "ct-004",
@@ -45,6 +48,35 @@
     "image_url": "",
     "extra_image_url": "",
     "video_url": "https://youtube.com/watch?v=example",
-    "created_at": "2026-06-22T16:00:00"
+    "created_at": "2026-06-22T16:00:00",
+    "section": "admission"
+  },
+  {
+    "id": "ct-rec-001",
+    "campaign_id": "",
+    "section": "recruit",
+    "brand": null,
+    "title": "Trở thành Đại sứ Giáo dục Galaxy, thu nhập linh hoạt",
+    "category": "social_post",
+    "target": "all",
+    "content_html": "<p><strong>Bạn muốn có thêm thu nhập từ việc chia sẻ giáo dục chất lượng?</strong></p><ul><li>Hoa hồng đến 27% mỗi đơn ICAN, HOCMAI, FUNiX</li><li>Làm việc linh hoạt, online hoàn toàn</li><li>Được đào tạo và có tài nguyên bán hàng sẵn</li></ul><p>Đăng ký làm Đại sứ qua link của mình nhé!</p>",
+    "image_url": "",
+    "extra_image_url": "",
+    "video_url": "",
+    "created_at": "2026-12-05T09:00:00"
+  },
+  {
+    "id": "ct-rec-002",
+    "campaign_id": "",
+    "section": "recruit",
+    "brand": null,
+    "title": "Vì sao giáo viên và phụ huynh chọn làm Đại sứ",
+    "category": "article",
+    "target": "parent",
+    "content_html": "<p>Nhiều thầy cô và phụ huynh đã có thêm nguồn thu nhập ổn định khi giới thiệu các khoá học uy tín của Galaxy Education.</p><p>Bạn chỉ cần một chiếc điện thoại, mã giới thiệu riêng và tinh thần chia sẻ.</p>",
+    "image_url": "",
+    "extra_image_url": "",
+    "video_url": "",
+    "created_at": "2026-12-03T09:00:00"
   }
 ]

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-affiliate-v10';
+const CACHE_NAME = 'ams-affiliate-v11';
 const ASSETS_TO_CACHE = [
   '/',
   '/agent.html',
@@ -8,7 +8,10 @@ const ASSETS_TO_CACHE = [
   '/icon.svg',
   '/icon-192.png',
   '/ge-wordmark.png',
-  '/ge-logo-full.png'
+  '/ge-logo-full.png',
+  '/brand-ican.png',
+  '/brand-hocmai.png',
+  '/brand-funix.png'
 ];
 
 self.addEventListener('install', (event) => {
