@@ -190,7 +190,7 @@ function createContact(input) {
   if (phone.length < 9 && !email) throw bad('Cần SĐT hoặc email');
   const contacts = store.read('contacts');
   const agents = store.read('agents');
-  const dupContact = contacts.find((x) => (phone && x.phone === phone) || (email && x.email === email));
+  const dupContact = contacts.find((x) => !x.expired && ((phone && x.phone === phone) || (email && x.email === email)));
   const dupAgent = agents.find((a) => (phone && normPhone(a.phone) === phone) || (email && a.email === email));
   const upline = input.upline_code ? agents.find((a) => a.code.toLowerCase() === String(input.upline_code).trim().toLowerCase()) : null;
   const now = new Date().toISOString();
@@ -212,7 +212,7 @@ function setContactLevel(id, level, reason = 'Cập nhật') {
 
 /* ---------- Scheduled jobs (idempotent; gọi định kỳ + thủ công) ---------- */
 function runJobs(now = new Date()) {
-  const s = cfg.settings(); const out = { dueSoon: 0, staleContacts: 0 };
+  const s = cfg.settings(); const out = { dueSoon: 0, staleContacts: 0, expiringContacts: 0, expiredContacts: 0 };
   const orders = store.read('orders'); let oc = false;
   for (const o of orders) {
     if (o.status === 'deposited' && o.due_at && !o.due_notified && new Date(o.due_at) - now <= s.dueSoonHours * 3600000) {
@@ -226,6 +226,18 @@ function runJobs(now = new Date()) {
     if (!c.agent_id && !c.stale_notified && !c.duplicate_of && daysBetween(c.created_at, now) >= s.contactStaleDays) {
       c.stale_notified = true; cc = true; out.staleContacts++;
       if (c.upline_id) notify({ to: c.upline_id, channel: ['app'], type: 'contact_stale', title: 'Contact chưa đăng ký mã', body: `${c.name} đã ${s.contactStaleDays} ngày chưa đăng ký mã. Hãy liên hệ lại.` });
+    }
+  }
+  // PRD: lead hết hạn sau leadExpiryDays nếu chưa đăng ký mã; cảnh báo trước 7 ngày.
+  for (const c of contacts) {
+    if (c.agent_id || c.expired || c.duplicate_of) continue;
+    const age = daysBetween(c.created_at, now);
+    if (age >= s.leadExpiryDays) {
+      c.expired = true; c.expired_at = now.toISOString(); cc = true; out.expiredContacts++;
+      if (c.upline_id) notify({ to: c.upline_id, channel: ['app'], type: 'contact_expired', title: 'Contact đã hết hạn giữ lead', body: `${c.name} quá ${s.leadExpiryDays} ngày chưa đăng ký mã nên đã trả về kho chung.` });
+    } else if (age >= s.leadExpiryDays - 7 && !c.expiry_warned) {
+      c.expiry_warned = true; cc = true; out.expiringContacts++;
+      if (c.upline_id) notify({ to: c.upline_id, channel: ['app'], type: 'contact_expiring', title: 'Contact sắp hết hạn giữ lead', body: `${c.name} còn ${s.leadExpiryDays - age} ngày. Hãy liên hệ để hoàn tất đăng ký mã.` });
     }
   }
   if (cc) store.write('contacts', contacts);
@@ -336,7 +348,7 @@ function agentToday(agentId, now = new Date()) {
   const downline = agents.filter((a) => a.upline_id === agentId);
   const dst = withStatus(downline, orders, now);
   const teamRevenue = orders.filter((o) => downline.some((x) => x.id === o.agent_id)).filter((o) => o.status === 'paid' && o.paid_at && vnMonth(o.paid_at) === ym).reduce((a, o) => a + o.amount, 0);
-  const contacts = store.read('contacts').filter((c) => c.upline_id === agentId && !c.agent_id);
+  const contacts = store.read('contacts').filter((c) => c.upline_id === agentId && !c.agent_id && !c.expired);
   const dueList = pending.map((o) => ({ id: o.id, customer: o.customer.name, phone: o.customer.phone, product: o.product_name, remaining: o.amount - o.deposit_amount, due_at: o.due_at, hours_left: o.due_at ? Math.round((new Date(o.due_at) - now) / 3600000) : null })).sort((a, b) => String(a.due_at).localeCompare(String(b.due_at)));
   const leads = contacts.map((c) => { const age = daysBetween(c.created_at, now); return { id: c.id, name: c.name, phone: c.phone, level: c.level, age_days: age, days_left: Math.max(0, s.leadExpiryDays - age), stale: age >= s.contactStaleDays, duplicate: !!c.duplicate_of }; })
     .filter((c) => !c.duplicate).sort((a, b) => a.days_left - b.days_left);
@@ -362,4 +374,120 @@ function agentTeam(agentId, now = new Date()) {
   return { size: rows.length, month_revenue: total, concentration: total && top ? Math.round((top.month_revenue / total) * 100) / 100 : 0, concentration_alert: !!(total && top && top.month_revenue / total >= cfg.settings().concentrationAlert && rows.length > 1), rows };
 }
 
-module.exports = { publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+/* ---------- P2: nhiều thông báo cùng lúc (một lần ghi file) ---------- */
+function notifyMany(items) {
+  const list = store.read('notifications'); const now = new Date().toISOString();
+  for (const x of items) list.push({ id: store.uid('nt'), to: x.to, channel: x.channel || ['app'], type: x.type, title: x.title, body: x.body, link: x.link || null, created_at: now, read: false, delivered: { app: true, email: (x.channel || []).includes('email') ? 'queued' : undefined } });
+  store.write('notifications', list); return items.length;
+}
+
+/* ---------- P2: Org chart + cảnh báo tập trung doanh thu (BD concentration) ---------- */
+function orgTree(rootId, now = new Date()) {
+  const orders = store.read('orders'); const agents = withStatus(store.read('agents'), orders, now);
+  const ym = vnMonth(now.toISOString()); const thr = cfg.settings().concentrationAlert;
+  const rev = {};
+  for (const o of orders) if (o.status === 'paid' && o.paid_at && vnMonth(o.paid_at) === ym) rev[o.agent_id] = (rev[o.agent_id] || 0) + o.amount;
+  const ids = new Set(agents.map((a) => a.id)); const kids = {};
+  for (const a of agents) (kids[a.upline_id && ids.has(a.upline_id) && a.upline_id !== a.id ? a.upline_id : '_root'] ||= []).push(a);
+  const seen = new Set(); const alerts = [];
+  const build = (a) => {
+    seen.add(a.id);
+    const ch = (kids[a.id] || []).filter((c) => !seen.has(c.id)).map(build);
+    const own = rev[a.id] || 0;
+    const branch = ch.reduce((x, c) => x + c.team_revenue, 0);
+    const top = ch.reduce((m, c) => (c.team_revenue > (m ? m.team_revenue : -1) ? c : m), null);
+    const share = branch > 0 && top ? top.team_revenue / branch : 0;
+    const alert = ch.length >= 2 && share >= thr;
+    const node = { id: a.id, code: a.code, name: a.name, province: a.province, level: a.level, level_name: cfg.LEVELS[a.level], status_layer: a.status_layer, own_revenue: own, team_revenue: own + branch, size: ch.reduce((x, c) => x + 1 + c.size, 0),
+      concentration: { share: Math.round(share * 100) / 100, top_id: top ? top.id : null, top_name: top ? top.name : null, alert }, children: ch };
+    if (alert) alerts.push({ id: a.id, code: a.code, name: a.name, share: node.concentration.share, top_name: top.name, branch_revenue: branch });
+    return node;
+  };
+  let roots;
+  if (rootId) { const r = agents.find((a) => a.id === rootId); roots = r ? [build(r)] : []; }
+  else roots = (kids._root || []).map(build).filter((n) => n.children.length);
+  return { month: ym, roots, alerts: alerts.sort((a, b) => b.share - a.share), total_agents: agents.length, solo: rootId ? 0 : (kids._root || []).filter((a) => !(kids[a.id] || []).length).length };
+}
+
+/* ---------- P2: Báo cáo quản lý khách hàng / phễu L0-L7 ---------- */
+function funnelReport(q = {}) {
+  const inRange = (iso) => (!q.from || iso.slice(0, 10) >= q.from) && (!q.to || iso.slice(0, 10) <= q.to);
+  const agents = store.read('agents').filter((a) => !a.legacy); // agent migrate không có lịch sử thật
+  const contacts = store.read('contacts').filter((c) => !c.duplicate_of);
+  const aById = Object.fromEntries(agents.map((a) => [a.id, a]));
+  const maxLvl = (x) => Math.max(x.level, ...((x.level_history || x.history || []).map((h) => h.level)));
+  const pop = [];
+  for (const c of contacts) {
+    if (!inRange(c.created_at)) continue;
+    const ag = c.agent_id ? aById[c.agent_id] : null;
+    pop.push({ lvl: ag ? maxLvl(ag) : maxLvl(c), source: c.source || 'manual', expired: !!c.expired && !c.agent_id });
+  }
+  const linked = new Set(contacts.filter((c) => c.agent_id).map((c) => c.agent_id));
+  for (const a of agents) if (!linked.has(a.id) && inRange(a.registered_at)) pop.push({ lvl: maxLvl(a), source: 'direct', expired: false }); // đăng ký thẳng: coi như đã qua L0-L3
+  const steps = []; let prev = null; const l0 = pop.length;
+  for (let n = 0; n <= 7; n++) {
+    const reached = pop.filter((x) => x.lvl >= n).length;
+    steps.push({ level: n, name: cfg.LEVELS[n], reached, cr_prev: prev == null ? null : prev ? Math.round((reached / prev) * 1000) / 10 : null, cr_l0: l0 ? Math.round((reached / l0) * 1000) / 10 : null });
+    prev = reached;
+  }
+  const bySource = {}; for (const x of pop) { const r = (bySource[x.source] = bySource[x.source] || { source: x.source, total: 0, registered: 0 }); r.total++; if (x.lvl >= 4) r.registered++; }
+  return { total: l0, expired: pop.filter((x) => x.expired).length, excluded_legacy: store.read('agents').filter((a) => a.legacy).length, steps, by_source: Object.values(bySource).map((r) => ({ ...r, cr: r.total ? Math.round((r.registered / r.total) * 1000) / 10 : null })) };
+}
+
+/* ---------- P2: Leader Board (top 10 doanh thu / học viên, top 3 mỗi nhóm sản phẩm) ---------- */
+function leaderboard(q = {}, now = new Date(), meId = null) {
+  const ym = q.month || vnMonth(now.toISOString());
+  const orders = store.read('orders').filter((o) => o.status === 'paid' && o.paid_at && (q.from || q.to ? (!q.from || o.paid_at.slice(0, 10) >= q.from) && (!q.to || o.paid_at.slice(0, 10) <= q.to) : vnMonth(o.paid_at) === ym));
+  const agents = Object.fromEntries(store.read('agents').map((a) => [a.id, a]));
+  const per = {}; const grp = {};
+  for (const o of orders) {
+    const a = agents[o.agent_id]; if (!a) continue;
+    const r = (per[a.id] = per[a.id] || { id: a.id, code: a.code, name: a.name, province: a.province, level: a.level, revenue: 0, orders: 0, _st: new Set() });
+    r.revenue += o.amount; r.orders++; r._st.add(o.customer.phone || o.customer.email);
+    const g = ((grp[o.product_group] = grp[o.product_group] || {})[a.id] = grp[o.product_group][a.id] || { id: a.id, code: a.code, name: a.name, province: a.province, revenue: 0, orders: 0 });
+    g.revenue += o.amount; g.orders++;
+  }
+  const rows = Object.values(per).map(({ _st, ...r }) => ({ ...r, students: _st.size }));
+  const rank = (arr, key) => arr.slice().sort((a, b) => b[key] - a[key] || b.revenue - a.revenue).map((r, i) => ({ rank: i + 1, ...r }));
+  const byRev = rank(rows, 'revenue'), byStu = rank(rows, 'students');
+  const out = {
+    period: q.from || q.to ? { from: q.from || null, to: q.to || null } : { month: ym },
+    top_revenue: byRev.slice(0, 10), top_students: byStu.slice(0, 10),
+    by_group: Object.fromEntries(Object.entries(grp).map(([g, m]) => [g, rank(Object.values(m), 'revenue').slice(0, 3)])), participants: rows.length,
+  };
+  if (meId) { const a = byRev.find((r) => r.id === meId), b = byStu.find((r) => r.id === meId); out.me = { revenue_rank: a ? a.rank : null, students_rank: b ? b.rank : null, revenue: a ? a.revenue : 0, students: b ? b.students : 0 }; }
+  return out;
+}
+
+/* ---------- P2: Trung tâm thông báo (push theo phân khúc) ---------- */
+function segmentAgents(seg = {}, now = new Date()) {
+  const orders = store.read('orders'); let list = withStatus(store.read('agents'), orders, now).filter((a) => a.level >= 4);
+  const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  if (arr(seg.status).length) list = list.filter((a) => arr(seg.status).includes(a.status_layer));
+  if (arr(seg.model).length) list = list.filter((a) => arr(seg.model).includes(a.model));
+  if (seg.level_min !== undefined && seg.level_min !== '') list = list.filter((a) => a.level >= +seg.level_min);
+  if (seg.level_max !== undefined && seg.level_max !== '') list = list.filter((a) => a.level <= +seg.level_max);
+  if (seg.province) list = list.filter((a) => String(a.province || '').toLowerCase().includes(String(seg.province).toLowerCase()));
+  if (seg.upline_code) {
+    const all = store.read('agents'); const up = all.find((a) => a.code.toLowerCase() === String(seg.upline_code).trim().toLowerCase());
+    const team = new Set(); const walk = (id) => all.filter((a) => a.upline_id === id && !team.has(a.id)).forEach((a) => { team.add(a.id); walk(a.id); });
+    if (up) walk(up.id);
+    list = list.filter((a) => team.has(a.id));
+  }
+  return list;
+}
+function broadcast(input, actor, now = new Date()) {
+  const bad = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const title = String(input.title || '').trim(), body = String(input.body || '').trim();
+  const list = segmentAgents(input.segment || {}, now);
+  if (input.dry_run) return { count: list.length, sample: list.slice(0, 5).map((a) => `${a.name} (${a.code})`) };
+  if (!title || !body) throw bad('Cần tiêu đề và nội dung');
+  if (title.length > 120 || body.length > 2000) throw bad('Nội dung quá dài');
+  if (!list.length) throw bad('Phân khúc không có đại sứ nào');
+  const channel = input.email ? ['app', 'email'] : ['app'];
+  notifyMany(list.map((a) => ({ to: a.id, channel, type: 'broadcast', title, body })));
+  const log = store.read('broadcasts'); const rec = { id: store.uid('bc'), title, body, segment: input.segment || {}, channel, count: list.length, actor: actor || null, at: now.toISOString() };
+  log.push(rec); store.write('broadcasts', log); return rec;
+}
+
+module.exports = { notifyMany, orgTree, funnelReport, leaderboard, segmentAgents, broadcast, publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };

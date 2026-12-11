@@ -65,7 +65,8 @@
   <div class="page-header"><div><h1 class="page-title">Kho Contact Tuyển dụng</h1><p class="page-sub">Data từ landing page / link affiliate, tracking L0–L4, cảnh báo trùng</p></div>
   <div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="runJobs()">Chạy nhắc việc</button><button class="btn btn-primary" onclick="addContact()"><i class="fas fa-plus"></i> Thêm contact</button></div></div>
   <div class="filters"><input class="form-input" id="f-q" placeholder="Tên, SĐT, email"><select class="form-select" id="f-level"><option value="">Mọi level</option><option value="0">L0 Lead</option><option value="1">L1 Connected</option><option value="2">L2 Contacted</option><option value="3">L3 Confirmed</option><option value="4">L4 Registered</option></select>
-  <select class="form-select" id="f-dup"><option value="">Tất cả</option><option value="1">Chỉ contact trùng</option></select></div>
+  <select class="form-select" id="f-dup"><option value="">Tất cả</option><option value="1">Chỉ contact trùng</option></select>
+  <select class="form-select" id="f-expired"><option value="">Mọi trạng thái giữ lead</option><option value="1">Đã hết hạn giữ lead</option></select></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Họ tên</th><th>Liên hệ</th><th>Nguồn</th><th>Upline</th><th>Level</th><th>Ngày vào</th><th>Cảnh báo</th></tr></thead><tbody id="tb"></tbody></table></div></div></div>
 </main>
 <script src="admin.js"></script>
@@ -73,11 +74,11 @@
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleDateString('vi-VN'):'—';
 
 const LV=['L0 Lead','L1 Connected','L2 Contacted','L3 Confirmed','L4 Registered'];
-async function load(){const p=new URLSearchParams();for(const k of ['q','level','dup']){const v=$('f-'+k).value;if(v)p.set(k,v)}
+async function load(){const p=new URLSearchParams();for(const k of ['q','level','dup','expired']){const v=$('f-'+k).value;if(v)p.set(k,v)}
  const d=await (await fetch('/api/v2/contacts?'+p)).json();
  $('tb').innerHTML=d.items.length?d.items.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}<br><small>${esc(c.email)}</small></td><td>${esc(c.source)}</td><td>${esc(c.upline_name||'—')}</td>
  <td>${c.agent_id?'L4 Registered':`<select class="form-select" style="font-size:12px" onchange="setLv('${c.id}',this.value)">${[0,1,2,3].map(i=>`<option value="${i}" ${c.level===i?'selected':''}>${LV[i]}</option>`).join('')}</select>`}</td><td>${dt(c.created_at)}</td>
- <td>${c.duplicate_of?`<span class="chip st-at_risk">Trùng ${c.duplicate_of.type==='agent'?'đại sứ':'contact'}: ${esc(c.duplicate_of.name)}</span>`:''}</td></tr>`).join(''):'<tr><td colspan="7" class="empty-state">Chưa có contact</td></tr>'}
+ <td>${c.expired&&!c.agent_id?'<span class="chip st-churned">Hết hạn giữ lead</span> ':''}${c.duplicate_of?`<span class="chip st-at_risk">Trùng ${c.duplicate_of.type==='agent'?'đại sứ':'contact'}: ${esc(c.duplicate_of.name)}</span>`:''}</td></tr>`).join(''):'<tr><td colspan="7" class="empty-state">Chưa có contact</td></tr>'}
 async function setLv(id,l){const r=await fetch('/api/v2/contacts/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({level:l})});r.ok?showToast('Đã cập nhật','success'):showToast((await r.json()).error,'error')}
 async function runJobs(){const d=await (await fetch('/api/v2/jobs/run',{method:'POST'})).json();showToast(`Đã nhắc ${d.staleContacts} contact, ${d.dueSoon} đơn sắp đến hạn`,'info')}
 function addContact(){showModal('Thêm contact',`<form id="cf" style="display:grid;gap:10px"><input class="form-input" name="name" placeholder="Họ tên *" required><input class="form-input" name="phone" placeholder="SĐT"><input class="form-input" name="email" placeholder="Email"><input class="form-input" name="upline_code" placeholder="Mã upline (GE-xxxxx)"></form>`,{footerHTML:'<button class="btn btn-outline" onclick="hideModal()">Huỷ</button><button class="btn btn-primary" onclick="saveContact()">Lưu</button>'})}

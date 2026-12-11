@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Org Chart — AMS Admin</title>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;min-width:130px}.stat-pill b{display:block;font-size:20px}.stat-pill small{color:#64748b}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.sec{font-size:16px;margin:22px 0 10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+details{margin-left:18px;border-left:2px solid #e2e8f0;padding-left:12px}details>summary{list-style:none;cursor:pointer;padding:8px 10px;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}details>summary::-webkit-details-marker{display:none}details>summary:hover{background:#f1f5f9}
+.tree>details{margin-left:0;border-left:0;padding-left:0}.nm{font-weight:700}.mut{color:#64748b;font-size:12px}.rev{margin-left:auto;font-weight:700;font-size:13px}.leaf{margin-left:30px;padding:8px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tg{width:16px;color:#64748b;transition:transform .15s}details[open]>summary .tg{transform:rotate(90deg)}
+</style>
+<link rel="manifest" href="/manifest.json">
+</head>
+<body>
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Org Chart</span></div></div>
+  <div class="header-right"><div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button></div>
+</header>
+<main class="admin-main">
+<div class="page-header"><div><h1 class="page-title">Org Chart đội nhóm</h1><p class="page-sub">Cây upline → downline, doanh thu tháng này của từng nhánh và cảnh báo phụ thuộc vào một thành viên (≥ 50% doanh thu nhánh)</p></div></div>
+<div id="alerts"></div><div class="stat-row" id="kpi"></div>
+<div class="card"><div class="card-body tree" id="tree">Đang tải…</div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleString('vi-VN'):'—';
+
+const M={new:'New',core:'Core',at_risk:'At-risk',inactive:'Inactive',churned:'Churned'};
+const node=(n)=>{const info=`<span class="nm">${esc(n.name)}</span><span class="mut">${esc(n.code)} · L${n.level} ${esc(n.level_name)} · ${esc(n.province||'')}</span>${n.status_layer?`<span class="chip st-${n.status_layer}">${M[n.status_layer]}</span>`:''}${n.concentration.alert?`<span class="chip st-at_risk" title="Nhánh ${esc(n.concentration.top_name)} chiếm ${Math.round(n.concentration.share*100)}%">⚠ Tập trung ${Math.round(n.concentration.share*100)}%</span>`:''}<span class="rev">${money(n.team_revenue)}<br><span class="mut">${n.size} thành viên dưới</span></span>`;
+ return n.children.length?`<details ${n.concentration.alert?'open':''}><summary><i class="fas fa-chevron-right tg"></i>${info}</summary>${n.children.map(node).join('')}</details>`:`<div class="leaf">${info}</div>`};
+(async()=>{const d=await (await fetch('/api/v2/org')).json();
+ $('kpi').innerHTML=`<div class="stat-pill"><span>Tổng đại sứ</span><b>${d.total_agents}</b></div><div class="stat-pill"><span>Nhóm có downline</span><b>${d.roots.length}</b></div><div class="stat-pill"><span>Chưa có đội nhóm</span><b>${d.solo}</b></div><div class="stat-pill"><span>Cảnh báo tập trung</span><b>${d.alerts.length}</b></div>`;
+ $('alerts').innerHTML=d.alerts.length?`<div class="warn"><b>Cảnh báo phụ thuộc doanh thu (tháng ${esc(d.month)}):</b><br>`+d.alerts.map(a=>`${esc(a.name)} (${esc(a.code)}): ${Math.round(a.share*100)}% doanh thu nhánh đến từ ${esc(a.top_name)} (${money(a.branch_revenue)} tổng nhánh)`).join('<br>')+'</div>':'';
+ $('tree').innerHTML=d.roots.length?d.roots.map(node).join(''):'<div class="empty-state">Chưa có đại sứ nào có downline. Khi đại sứ đăng ký với upline, cây sẽ hiện ở đây.</div>';
+})();
+</script></body></html>

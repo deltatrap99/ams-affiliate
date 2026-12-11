@@ -8,6 +8,11 @@ const can = (perm) => (req, res, next) => {
   if (a.role === 'root' || (a.permissions || []).includes('all') || (a.permissions || []).includes(perm)) return next();
   res.status(403).json({ error: 'Không đủ quyền' });
 };
+const canAny = (...perms) => (req, res, next) => {
+  const a = req.admin;
+  if (a.role === 'root' || (a.permissions || []).includes('all') || perms.some((p) => (a.permissions || []).includes(p))) return next();
+  res.status(403).json({ error: 'Không đủ quyền' });
+};
 const wrap = (fn) => (req, res) => { try { res.json(fn(req, res)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } };
 
 /* Public (no auth): agent registration form */
@@ -89,6 +94,7 @@ api.get('/contacts', can('agents'), wrap((req) => {
   let list = store.read('contacts'); const q = req.query; const ag = Object.fromEntries(store.read('agents').map((a) => [a.id, a]));
   if (q.level !== undefined && q.level !== '') list = list.filter((c) => c.level === +q.level);
   if (q.dup === '1') list = list.filter((c) => c.duplicate_of);
+  if (q.expired === '1') list = list.filter((c) => c.expired && !c.agent_id);
   if (q.q) { const t = q.q.toLowerCase(); list = list.filter((c) => [c.name, c.phone, c.email].some((v) => String(v || '').toLowerCase().includes(t))); }
   return { total: list.length, items: list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((c) => ({ ...c, upline_name: ag[c.upline_id]?.name || null })) };
 }));
@@ -98,6 +104,11 @@ api.post('/jobs/run', can('all'), wrap(() => d.runJobs()));
 api.get('/dashboard/new-agents', can('agents'), wrap(() => d.newAgentDashboard()));
 api.get('/reports/revenue-by-group', can('orders'), wrap((req) => d.revenueByGroup(req.query)));
 api.post('/agents/batch-level', can('agents'), wrap((req) => d.batchLevel(req.body.csv, req.admin.username)));
+api.get('/org', can('agents'), wrap((req) => d.orgTree(req.query.root || null)));
+api.get('/reports/funnel', can('agents'), wrap((req) => d.funnelReport(req.query)));
+api.get('/reports/leaderboard', canAny('orders', 'agents'), wrap((req) => d.leaderboard(req.query)));
+api.post('/notifications/broadcast', can('agents'), wrap((req, res) => { if (!req.body.dry_run) res.status(201); return d.broadcast(req.body || {}, req.admin.username); }));
+api.get('/broadcasts', can('agents'), wrap(() => store.read('broadcasts').slice(-50).reverse()));
 api.get('/library', wrap(() => store.read('library')));
 api.post('/library/:kind', can('content'), wrap((req, res) => {
   const lib = store.read('library'); const k = req.params.kind;

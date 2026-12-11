@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Báo cáo khách hàng & Leader Board — AMS Admin</title>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;min-width:130px}.stat-pill b{display:block;font-size:20px}.stat-pill small{color:#64748b}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.sec{font-size:16px;margin:22px 0 10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.fbar{display:flex;align-items:center;gap:10px;margin:6px 0}.fbar .lb{width:150px;font-size:13px}.fbar .tr{flex:1;background:#eef2f7;border-radius:8px;height:26px;overflow:hidden}.fbar .tr i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#60a5fa);border-radius:8px;min-width:2px}.fbar .v{width:150px;text-align:right;font-size:12px}
+.rk{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e2e8f0;font-weight:700;font-size:12px}.rk.r1{background:#fde68a}.rk.r2{background:#e5e7eb}.rk.r3{background:#fed7aa}
+</style>
+<link rel="manifest" href="/manifest.json">
+</head>
+<body>
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Báo cáo khách hàng & Leader Board</span></div></div>
+  <div class="header-right"><div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button></div>
+</header>
+<main class="admin-main">
+<div class="page-header"><div><h1 class="page-title">Báo cáo khách hàng & Leader Board</h1><p class="page-sub">Phễu chuyển đổi L0 → L7 và bảng xếp hạng đại sứ</p></div></div>
+<h2 class="sec" style="margin-top:0">Phễu quản lý khách hàng (CR theo level)</h2>
+<div class="filters"><label class="mut">Từ</label><input type="date" class="form-input" id="ff" style="flex:0 0 150px"><label class="mut">Đến</label><input type="date" class="form-input" id="ft" style="flex:0 0 150px"><button class="btn btn-primary" onclick="loadFunnel()">Xem</button></div>
+<div class="card"><div class="card-body" id="funnel">…</div></div>
+<div class="grid2" style="margin-top:16px"><div class="card"><div class="card-header"><h3>Chuyển đổi theo nguồn contact</h3></div><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Nguồn</th><th>Contact</th><th>Đã đăng ký mã</th><th>CR</th></tr></thead><tbody id="src"></tbody></table></div></div></div><div class="card"><div class="card-body" id="fnote" style="font-size:13px;color:#475569"></div></div></div>
+<h2 class="sec">Leader Board</h2>
+<div class="filters"><label class="mut">Tháng</label><input type="month" class="form-input" id="lm" style="flex:0 0 170px" onchange="loadLb()"></div>
+<div class="grid2"><div class="card"><div class="card-header"><h3>Top 10 doanh thu</h3></div><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Đại sứ</th><th>Doanh thu</th><th>Đơn</th></tr></thead><tbody id="t1"></tbody></table></div></div></div>
+<div class="card"><div class="card-header"><h3>Top 10 số học viên</h3></div><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Đại sứ</th><th>Học viên</th><th>Doanh thu</th></tr></thead><tbody id="t2"></tbody></table></div></div></div></div>
+<h2 class="sec">Top 3 theo nhóm sản phẩm (BU)</h2><div class="grid2" id="bu"></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleString('vi-VN'):'—';
+
+let META;const row=(r,k)=>`<tr><td><span class="rk r${r.rank}">${r.rank}</span></td><td><b>${esc(r.name)}</b><br><small>${esc(r.code)} · ${esc(r.province||'')}</small></td>${k==='rev'?`<td><b>${money(r.revenue)}</b></td><td>${r.orders}</td>`:`<td><b>${r.students}</b></td><td>${money(r.revenue)}</td>`}</tr>`;
+async function loadFunnel(){const p=new URLSearchParams();if($('ff').value)p.set('from',$('ff').value);if($('ft').value)p.set('to',$('ft').value);
+ const d=await (await fetch('/api/v2/reports/funnel?'+p)).json();const mx=Math.max(1,d.steps[0].reached);
+ $('funnel').innerHTML=d.steps.map(s=>`<div class="fbar"><div class="lb"><b>L${s.level}</b> ${esc(s.name)}</div><div class="tr"><i style="width:${s.reached/mx*100}%"></i></div><div class="v"><b>${s.reached}</b>${s.cr_prev==null?'':` · ${s.cr_prev}% so với bước trước`}</div></div>`).join('')||'';
+ $('src').innerHTML=d.by_source.length?d.by_source.map(r=>`<tr><td>${esc(r.source)}</td><td>${r.total}</td><td>${r.registered}</td><td>${r.cr==null?'—':r.cr+'%'}</td></tr>`).join(''):'<tr><td colspan="4" class="empty-state">Chưa có dữ liệu</td></tr>';
+ $('fnote').innerHTML=`Tổng ${d.total} người trong phễu (đã loại contact trùng). <b>${d.expired}</b> contact đã hết hạn giữ lead. ${d.excluded_legacy} đại sứ migrate từ hệ thống cũ không có lịch sử level nên không đưa vào phễu.`}
+async function loadLb(){const m=$('lm').value;const d=await (await fetch('/api/v2/reports/leaderboard'+(m?'?month='+m:''))).json();
+ $('t1').innerHTML=d.top_revenue.length?d.top_revenue.map(r=>row(r,'rev')).join(''):'<tr><td colspan="4" class="empty-state">Chưa có đơn thanh toán</td></tr>';
+ $('t2').innerHTML=d.top_students.length?d.top_students.map(r=>row(r,'stu')).join(''):'<tr><td colspan="4" class="empty-state">Chưa có đơn thanh toán</td></tr>';
+ $('bu').innerHTML=Object.entries(d.by_group).map(([g,l])=>`<div class="card"><div class="card-header"><h3>${esc(META.groups[g]||g)}</h3></div><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><tbody>${l.map(r=>`<tr><td><span class="rk r${r.rank}">${r.rank}</span></td><td><b>${esc(r.name)}</b><br><small>${esc(r.code)}</small></td><td><b>${money(r.revenue)}</b></td></tr>`).join('')}</tbody></table></div></div></div>`).join('')||'<div class="empty-state">Chưa có dữ liệu</div>'}
+(async()=>{META=await (await fetch('/api/v2/meta')).json();$('lm').value=new Date(Date.now()+7*3600000).toISOString().slice(0,7);loadFunnel();loadLb()})();
+</script></body></html>

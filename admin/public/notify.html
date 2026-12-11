@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trung tâm thông báo — AMS Admin</title>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;min-width:130px}.stat-pill b{display:block;font-size:20px}.stat-pill small{color:#64748b}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.sec{font-size:16px;margin:22px 0 10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.fg{display:grid;gap:10px}.fg label,.fg .filters label{display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:3px}.ck{display:flex;gap:10px;flex-wrap:wrap}.ck label{font-weight:500;display:flex;gap:4px;align-items:center}
+</style>
+<link rel="manifest" href="/manifest.json">
+</head>
+<body>
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Trung tâm thông báo</span></div></div>
+  <div class="header-right"><div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button></div>
+</header>
+<main class="admin-main">
+<div class="page-header"><div><h1 class="page-title">Trung tâm thông báo</h1><p class="page-sub">Gửi thông báo trong app (và email, đang vào hàng đợi) đến một phân khúc đại sứ</p></div></div>
+<div class="grid2"><div class="card"><div class="card-header"><h3>Soạn thông báo</h3></div><div class="card-body"><form class="fg" id="f" onsubmit="return false">
+<div><label>Tiêu đề *</label><input class="form-input" name="title" maxlength="120" required></div>
+<div><label>Nội dung *</label><textarea class="form-input" name="body" rows="5" maxlength="2000" required></textarea></div>
+<div><label>Status Layer</label><div class="ck" id="st"></div></div>
+<div class="filters" style="margin:0"><div style="flex:1 1 120px"><label>Level từ</label><input class="form-input" name="level_min" type="number" min="4" max="9" placeholder="4"></div><div style="flex:1 1 120px"><label>Level đến</label><input class="form-input" name="level_max" type="number" min="4" max="9" placeholder="9"></div></div>
+<div class="filters" style="margin:0"><div style="flex:1 1 160px"><label>Mô hình</label><select class="form-select" name="model"><option value="">Tất cả</option></select></div><div style="flex:1 1 160px"><label>Tỉnh/Thành</label><input class="form-input" name="province"></div></div>
+<div><label>Chỉ đội của (mã upline)</label><input class="form-input" name="upline_code" placeholder="GE-10001"></div>
+<div class="ck"><label><input type="checkbox" name="email"> Gửi kèm email (vào outbox)</label></div>
+<div class="warn" id="pv">Chọn phân khúc rồi bấm "Xem số người nhận".</div>
+<div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="preview()">Xem số người nhận</button><button class="btn btn-primary" onclick="send()"><i class="fas fa-paper-plane"></i> Gửi</button></div></form></div></div>
+<div class="card"><div class="card-header"><h3>Đã gửi gần đây</h3></div><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Thời gian</th><th>Tiêu đề</th><th>Người nhận</th><th>Người gửi</th></tr></thead><tbody id="hist"></tbody></table></div></div></div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleString('vi-VN'):'—';
+
+const ST={new:'New',core:'Core',at_risk:'At-risk',inactive:'Inactive',churned:'Churned'};
+const payload=(dry)=>{const f=$('f');const fd=new FormData(f);const seg={status:[...f.querySelectorAll('#st input:checked')].map(x=>x.value)};for(const k of ['level_min','level_max','model','province','upline_code'])if(fd.get(k))seg[k]=fd.get(k);return{title:fd.get('title'),body:fd.get('body'),email:!!fd.get('email'),segment:seg,dry_run:dry}};
+async function post(b){const r=await fetch('/api/v2/notifications/broadcast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return[r.ok,await r.json()]}
+async function preview(){const[ok,d]=await post({...payload(true)});$('pv').innerHTML=ok?`Sẽ gửi đến <b>${d.count}</b> đại sứ${d.sample.length?': '+d.sample.map(esc).join(', ')+(d.count>5?'…':''):''}.`:esc(d.error)}
+async function send(){const b=payload(false);if(!b.title||!b.body)return showToast('Cần tiêu đề và nội dung','error');const[ok0,pv]=await post({...b,dry_run:true});if(!confirm(`Gửi thông báo "${b.title}" đến ${pv.count} đại sứ?`))return;const[ok,d]=await post(b);if(!ok)return showToast(d.error,'error');showToast(`Đã gửi đến ${d.count} đại sứ`,'success');$('f').reset();hist()}
+async function hist(){const l=await (await fetch('/api/v2/broadcasts')).json();$('hist').innerHTML=l.length?l.map(x=>`<tr><td>${dt(x.at)}</td><td><b>${esc(x.title)}</b></td><td>${x.count}</td><td>${esc(x.actor||'')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty-state">Chưa gửi thông báo nào</td></tr>'}
+(async()=>{const M=await (await fetch('/api/v2/meta')).json();$('st').innerHTML=Object.entries(ST).map(([k,v])=>`<label><input type="checkbox" value="${k}"> ${v}</label>`).join('');document.querySelector('[name=model]').innerHTML+=Object.entries(M.models).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');hist()})();
+</script></body></html>

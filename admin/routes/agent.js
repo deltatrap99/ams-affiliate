@@ -90,11 +90,14 @@ router.get('/catalog', wrap(() => {
 }));
 
 router.get('/team', wrap((req) => d.agentTeam(req.agent.id)));
+// Cây đội nhóm nhiều tầng (N-1, N-2, ...) của chính mình
+router.get('/network', wrap((req) => { const t = d.orgTree(req.agent.id).roots[0]; return t ? { size: t.size, concentration: t.concentration, children: t.children } : { size: 0, children: [] }; }));
+router.get('/leaderboard', wrap((req) => d.leaderboard({ month: /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : undefined }, new Date(), req.agent.id)));
 
 // Contact tuyển dụng của chính mình
 router.get('/contacts', wrap((req) => {
   const s = cfg.settings(); const now = new Date();
-  const items = store.read('contacts').filter((c) => c.upline_id === req.agent.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const items = store.read('contacts').filter((c) => c.upline_id === req.agent.id && !c.expired).sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((c) => { const age = d.daysBetween(c.created_at, now); return { id: c.id, name: c.name, phone: c.phone, email: c.email, level: c.level, level_name: cfg.LEVELS[c.level], registered: !!c.agent_id, duplicate: !!c.duplicate_of, created_at: c.created_at, age_days: age, days_left: c.agent_id ? null : Math.max(0, s.leadExpiryDays - age) }; });
   return { total: items.length, items };
 }));
