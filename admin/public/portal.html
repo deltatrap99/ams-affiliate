@@ -48,6 +48,13 @@
 <div class="card" style="margin-bottom:16px"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center"><h3>Chương trình thi đua (thưởng Quý, thưởng Kỳ)</h3><button class="btn btn-primary" onclick="awardForm()"><i class="fas fa-plus"></i> Thêm chương trình</button></div>
 <div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Loại</th><th>Tên chương trình</th><th>Thời gian</th><th>Hiển thị</th><th></th></tr></thead><tbody id="aw"></tbody></table></div></div></div>
 
+<div class="card" style="margin-bottom:16px"><div class="card-header"><h3>Link bán hàng (tuyển sinh) theo sản phẩm</h3></div><div class="card-body"><form class="fg" id="f-sl" onsubmit="return false">
+  <p class="hint">Mỗi sản phẩm một landing page. Cổng Đại sứ tự gắn mã của từng đại sứ vào link (ví dụ <code id="sl-ex"></code>) và tạo mã QR riêng. Sản phẩm chưa có landing page thì đại sứ nhận link giới thiệu chung kèm mã sản phẩm. Bỏ tích "Hiện" để ẩn sản phẩm khỏi cổng.</p>
+  <div class="grid2" style="margin:0"><div><label>Tên tham số mã đại sứ trên landing page</label><input class="form-input" name="ref_param" maxlength="40" placeholder="ref"></div>
+    <div style="align-self:end"><label class="sw"><input type="checkbox" name="utm"> Gắn thêm UTM (utm_source=ams, utm_medium=ambassador, utm_campaign=mã sản phẩm)</label></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Thương hiệu</th><th>Sản phẩm</th><th style="width:55%">Landing page</th><th>Hiện</th></tr></thead><tbody id="sl"></tbody></table></div>
+  <div><button class="btn btn-primary" onclick="saveSL()"><i class="fas fa-floppy-disk"></i> Lưu link bán hàng</button></div></form></div></div>
+
 <div class="card"><div class="card-header"><h3>ICAN Learning Platform</h3></div><div class="card-body"><form class="fg" id="f-ic" onsubmit="return false">
   <label class="sw"><input type="checkbox" name="visible"> Hiển thị mục ICAN Learning Platform trên cổng Đại sứ</label>
   <p class="hint">Link đăng nhập mua khóa học hoặc học tập theo từng sản phẩm. Để trống thì nút tương ứng báo chưa cấu hình.</p>
@@ -74,10 +81,14 @@ async function load(){P=await call('GET','/portal');const c=P.config;
   const tf=$('f-tm');tf.title.value=c.terms.title;tf.content.value=c.terms.content;$('tm-def').style.display=c.terms.is_default?'block':'none';
   $('tm-ver').textContent='Phiên bản hiện tại: '+c.terms.version+(c.terms.updated_at?' (cập nhật '+new Date(c.terms.updated_at).toLocaleString('vi-VN')+')':'');
   $('icl').innerHTML=P.ican_products.map(([k,l])=>`<div><label>${esc(l)}</label><input class="form-input" data-k="${k}" value="${esc(c.ican_learning.product_links[k]||'')}" placeholder="https://"></div>`).join('');
+  const sc=c.sales_links,sf=$('f-sl');sf.ref_param.value=sc.ref_param;sf.utm.checked=!!sc.utm;
+  $('sl-ex').textContent='https://landing.../?'+sc.ref_param+'=GE-10021';
+  $('sl').innerHTML=P.sales_products.map(p=>{const v=sc.products[p.key]||{};return `<tr><td><b>${esc(p.brand)}</b></td><td>${esc(p.name)}</td><td><input class="form-input" data-k="${p.key}" value="${esc(v.url||'')}" placeholder="https://… (để trống: dùng link giới thiệu chung)"></td><td><input type="checkbox" data-v="${p.key}" ${v.visible!==false?'checked':''}></td></tr>`}).join('');
   $('aw').innerHTML=P.awards.length?P.awards.map(a=>`<tr><td>${esc(P.award_types[a.type])}</td><td><b>${esc(a.title)}</b><div class="hint">${esc(a.period_label||'')}</div></td><td>${a.date_start||a.date_end?esc(dmy(a.date_start)+' đến '+dmy(a.date_end)):''}</td><td><span class="chip ${a.visible!==false?'c-on':'c-off'}">${a.visible!==false?'Đang hiển thị':'Đang ẩn'}</span></td><td style="white-space:nowrap"><button class="btn btn-outline" onclick="awardForm('${a.id}')">Sửa</button> <button class="btn btn-outline" onclick="delAward('${a.id}')">Xóa</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b">Chưa có chương trình nào. Bấm Thêm chương trình.</td></tr>'}
 const v=f=>({visible:f.visible.checked,title:f.title.value,description:f.description.value});
 async function saveSS(){try{const f=$('f-ss');await call('PUT','/portal',{school_summit:{...v(f),url:f.url.value}});showToast('Đã lưu School Summit','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveEL(){try{await call('PUT','/portal',{elite:v($('f-el'))});showToast('Đã lưu Galaxy Elite Awards','success');load()}catch(e){showToast(e.message,'error')}}
+async function saveSL(){try{const f=$('f-sl'),products={};document.querySelectorAll('#sl input[data-k]').forEach(i=>products[i.dataset.k]={url:i.value.trim(),visible:document.querySelector(`#sl input[data-v="${i.dataset.k}"]`).checked});await call('PUT','/portal',{sales_links:{ref_param:f.ref_param.value.trim()||'ref',utm:f.utm.checked,products}});showToast('Đã lưu link bán hàng','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveIC(){try{const links={};document.querySelectorAll('#icl input').forEach(i=>links[i.dataset.k]=i.value.trim());await call('PUT','/portal',{ican_learning:{visible:$('f-ic').visible.checked,product_links:links}});showToast('Đã lưu ICAN Learning Platform','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveTM(){try{const f=$('f-tm');await call('PUT','/portal',{terms:{title:f.title.value,content:f.content.value}});showToast('Đã lưu điều khoản, phiên bản mới có hiệu lực ngay','success');load()}catch(e){showToast(e.message,'error')}}
 function awardForm(id){const a=P.awards.find(x=>x.id===id)||{type:'quarter',visible:true};

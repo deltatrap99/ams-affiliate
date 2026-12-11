@@ -390,3 +390,15 @@ nav.tabs button.on svg{transform:translateY(-1px) scale(1.12)}
 nav.tabs button.on::before{content:"";position:absolute;top:0;left:32%;right:32%;height:3px;border-radius:0 0 4px 4px;background:var(--pri)}
 .fab{transition:transform .2s var(--ease),box-shadow .2s}.fab:active{transform:scale(.95)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Link bán hàng theo sản phẩm */
+.sp{display:grid;gap:10px;margin:14px 0 4px}
+.sp-b{display:flex;gap:6px;flex-wrap:wrap}.sp-b button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;color:var(--ink2);cursor:pointer;transition:.15s}
+.sp-b button em{font-style:normal;font-size:11px;background:var(--line2);color:var(--mut);border-radius:999px;padding:0 7px}
+.sp-b button.on{background:var(--ink);border-color:var(--ink);color:#fff}.sp-b button.on em{background:rgba(255,255,255,.18);color:#fff}
+.sp-p{display:flex;gap:6px;flex-wrap:wrap}.sp-p button{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:500;color:var(--ink2);cursor:pointer;transition:.15s}
+.sp-p button:hover{border-color:var(--pri2);color:var(--pri)}.sp-p button.on{background:var(--pri5);border-color:var(--pri);color:var(--pri);font-weight:700}
+.sp-now{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}.sp-now svg{width:15px;height:15px;color:var(--pri)}.sp-now b{color:var(--ink)}
+.sl{display:grid;gap:14px}.sl-g{display:grid;gap:6px}.sl-g>span{font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
+.sl-r{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:12px;padding:6px 6px 6px 12px;transition:.15s}.sl-r.on{border-color:var(--pri2);background:#f8fbff}
+.sl-n{flex:1;min-width:0;display:grid;text-align:left;border:0;background:none;cursor:pointer;padding:2px 0}.sl-n b{font-size:13.5px}.sl-n small{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-n:hover b{color:var(--pri)}.icon-btn.sm{width:34px;height:34px;flex:none}.icon-btn.sm svg{width:16px;height:16px}
