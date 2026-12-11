@@ -17,18 +17,26 @@ const PORTAL_DEFAULT = {
   elite: { visible: true, title: 'Galaxy Elite Awards', description: 'Chương trình thi đua thưởng Quý và thưởng Kỳ dành cho Đại sứ Giáo dục' },
   ican_learning: { visible: true, product_links: Object.fromEntries(ICAN_PRODUCTS.map(([k]) => [k, ''])) },
 };
+const crypto = require('crypto');
 function portalConfig() {
   const s = store.read('portal', {});
   return {
     school_summit: { ...PORTAL_DEFAULT.school_summit, ...(s.school_summit || {}) },
     elite: { ...PORTAL_DEFAULT.elite, ...(s.elite || {}) },
     ican_learning: { ...PORTAL_DEFAULT.ican_learning, ...(s.ican_learning || {}), product_links: { ...PORTAL_DEFAULT.ican_learning.product_links, ...((s.ican_learning || {}).product_links || {}) } },
+    terms: termsConfig(s.terms),
   };
 }
 const isUrl = (u) => !u || /^https?:\/\/[^\s]+$/i.test(u);
 function savePortal(input) {
   const cur = portalConfig(); const b = input || {};
-  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } } };
+  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } }, terms: { ...cur.terms } };
+  if (b.terms) {
+    const t = b.terms; const content = t.content !== undefined ? String(t.content).replace(/\r\n/g, '\n').trim().slice(0, 60000) : cur.terms.content;
+    const title = t.title !== undefined ? str(t.title, 160) : cur.terms.title;
+    if (!content) throw err(400, 'Nội dung điều khoản không được để trống');
+    if (content !== cur.terms.content || title !== cur.terms.title) next.terms = { title: title || DEFAULT_TERMS.title, content, version: termsVersion(content), updated_at: new Date().toISOString(), is_default: false };
+  }
   if (b.school_summit) {
     const s = b.school_summit;
     if (s.url !== undefined) { if (!isUrl(str(s.url, 500))) throw err(400, 'Link School Summit phải bắt đầu bằng http:// hoặc https://'); next.school_summit.url = str(s.url, 500); }
@@ -48,7 +56,7 @@ function savePortal(input) {
       next.ican_learning.product_links[k] = str(v, 500);
     }
   }
-  store.write('portal', next);
+  store.write('portal', { ...next, terms: next.terms.is_default ? undefined : next.terms });
   return next;
 }
 
@@ -226,4 +234,117 @@ function icanAccounts(agentId, q = {}) {
 const icanStudy = (agentId) => ({ items: store.read('ican_learning', []).filter((x) => x.agent_id === agentId).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(icanView) });
 const icanAll = () => { const ag = Object.fromEntries(store.read('agents').map((a) => [a.id, a])); return store.read('ican_learning', []).map((x) => ({ ...icanView(x), agent_code: (ag[x.agent_id] || {}).code, agent_name: (ag[x.agent_id] || {}).name })); };
 
-module.exports = { portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
+/* ---------- Điều khoản và chính sách (admin chỉnh, đại sứ phải đọc hết mới đồng ý khi đăng ký) ----------
+   Định dạng nội dung: dòng bắt đầu "## " là tiêu đề mục, dòng bắt đầu "- " là gạch đầu dòng, còn lại là đoạn văn. */
+const DEFAULT_TERMS = {
+  title: 'Điều khoản và chính sách',
+  // Bản "ĐIỀU KHOẢN NGƯỜI DÙNG" của Galaxy Education, lấy từ trang điều khoản chính thức (ge-policies). Admin dán bản mới ở trang Cổng Đại sứ khi có thay đổi.
+  get content() { try { return fs.readFileSync(path.join(__dirname, 'terms-default.html'), 'utf8').trim(); } catch { return '## Điều khoản và chính sách\nNội dung điều khoản chưa được cấu hình.'; } },
+};
+const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 6);
+const termsVersion = (content) => new Date().toISOString().slice(0, 10) + '-' + sha(content);
+
+/* Làm sạch HTML điều khoản: chỉ giữ thẻ trình bày an toàn, bỏ mọi thuộc tính lạ, script, style, sự kiện. */
+const TAGS = new Set(['h2', 'h3', 'h4', 'p', 'div', 'span', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 'br', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a']);
+const escText = (t) => t.replace(/&(?!(#\d+|#x[0-9a-f]+|[a-z]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escAttr = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function safeAttrs(tag, raw) {
+  const out = []; const re = /([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi; let m;
+  while ((m = re.exec(raw))) {
+    const k = m[1].toLowerCase(), v = (m[2] !== undefined ? m[2] : m[3]).trim();
+    if (k === 'style' && /^(list-style-type:\s*(none|circle|disc|square|decimal)|text-align:\s*(center|left|right))\s*;?$/i.test(v)) out.push(`style="${escAttr(v)}"`);
+    else if (k === 'start' && tag === 'ol' && /^\d{1,3}$/.test(v)) out.push(`start="${v}"`);
+    else if (k === 'href' && tag === 'a' && /^(https?:\/\/|mailto:)[^\s"'<>]+$/i.test(v)) out.push(`href="${escAttr(v)}" target="_blank" rel="noopener noreferrer"`);
+    else if ((k === 'colspan' || k === 'rowspan') && /^\d{1,2}$/.test(v)) out.push(`${k}="${v}"`);
+  }
+  return out.length ? ' ' + out.join(' ') : '';
+}
+function sanitizeHtml(html) {
+  const src = String(html).replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, '');
+  let out = '', last = 0, m; const re = /<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+  while ((m = re.exec(src))) {
+    out += escText(src.slice(last, m.index)); last = re.lastIndex;
+    const tag = m[2].toLowerCase(); if (!TAGS.has(tag)) continue;
+    if (tag === 'br') { out += '<br>'; continue; }
+    out += m[1] ? `</${tag}>` : `<${tag}${safeAttrs(tag, m[3])}>`;
+  }
+  return out + escText(src.slice(last));
+}
+/* Nội dung dạng chữ thường: dòng "## " là tiêu đề mục, dòng "- " là gạch đầu dòng, còn lại là đoạn văn. */
+function plainToHtml(text) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean); let out = '', open = false;
+  const e = (t) => escText(t);
+  for (const l of lines) {
+    if (l.startsWith('- ')) { if (!open) { out += '<ul>'; open = true; } out += `<li>${e(l.slice(2))}</li>`; continue; }
+    if (open) { out += '</ul>'; open = false; }
+    out += l.startsWith('## ') ? `<h3>${e(l.slice(3))}</h3>` : `<p>${e(l)}</p>`;
+  }
+  return out + (open ? '</ul>' : '');
+}
+const looksHtml = (c) => /<\/?(h[1-6]|p|ul|ol|li|div|table|strong|br)\b/i.test(c);
+function termsConfig(t) {
+  if (t && t.content) return { title: t.title || DEFAULT_TERMS.title, content: t.content, version: t.version || termsVersion(t.content), updated_at: t.updated_at || null, is_default: false };
+  const c = DEFAULT_TERMS.content;
+  return { title: DEFAULT_TERMS.title, content: c, version: 'default-' + sha(c), updated_at: null, is_default: true };
+}
+function termsPublic() {
+  const t = portalConfig().terms;
+  return { title: t.title, version: t.version, updated_at: t.updated_at, html: looksHtml(t.content) ? sanitizeHtml(t.content) : plainToHtml(t.content) };
+}
+
+/* ---------- Đăng ký mã Đại sứ (form công khai) ---------- */
+const PROVINCES = ['Hà Nội', 'TP. Hồ Chí Minh', 'Hải Phòng', 'Đà Nẵng', 'Cần Thơ', 'Huế', 'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Tĩnh', 'Hưng Yên', 'Khánh Hòa', 'Lai Châu', 'Lạng Sơn', 'Lào Cai', 'Lâm Đồng', 'Nghệ An', 'Ninh Bình', 'Phú Thọ', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 'Sơn La', 'Tây Ninh', 'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long'];
+const JOBS = ['Giáo viên', 'Giảng viên', 'Sinh viên', 'Nhân viên văn phòng', 'Kinh doanh tự do', 'Phụ huynh', 'Marketing, truyền thông', 'Công nghệ thông tin', 'Khác'];
+function registerMeta() { return { provinces: PROVINCES, jobs: JOBS, genders: GENDERS }; }
+
+function registerPublic(b, ip) {
+  b = b || {};
+  const last = str(b.last_name, 60), first = str(b.first_name, 60);
+  const name = (last || first) ? `${last} ${first}`.trim() : str(b.name, 120);
+  if (!name) throw err(400, 'Vui lòng nhập họ và tên');
+  if ((last || first) && (!last || !first)) throw err(400, 'Vui lòng nhập đủ Họ và Tên');
+  const phone = normPhone(b.phone); const phone2 = b.phone2 ? normPhone(b.phone2) : '';
+  const okPhone = (p) => /^0\d{9}$/.test(p);
+  if (!okPhone(phone)) throw err(400, 'Số điện thoại 1 không hợp lệ (10 số, ví dụ 0912345678)');
+  if (phone2 && !okPhone(phone2)) throw err(400, 'Số điện thoại 2 không hợp lệ');
+  const full = (last || first); // form mới có đủ trường cá nhân, form cũ chỉ cần tên, SĐT, email
+  const idn = str(b.id_number, 20).replace(/\s/g, '');
+  let dob = str(b.dob, 10);
+  if (full) {
+    if (!GENDERS.includes(b.gender)) throw err(400, 'Vui lòng chọn giới tính');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(Date.parse(dob))) throw err(400, 'Vui lòng nhập ngày sinh hợp lệ');
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    if (dob > today) throw err(400, 'Ngày sinh không được ở tương lai');
+    if (dob < '1920-01-01') throw err(400, 'Ngày sinh không hợp lệ');
+    if (!/^(\d{9}|\d{12})$/.test(idn)) throw err(400, 'Số CMT/CCCD gồm 9 hoặc 12 chữ số');
+    if (!b.province) throw err(400, 'Vui lòng chọn Tỉnh/Thành phố');
+  }
+  if (b.accepted_terms !== true) throw err(400, 'Bạn cần đọc và đồng ý Điều khoản và chính sách để đăng ký');
+  const t = portalConfig().terms;
+  if (b.terms_version !== t.version) throw err(409, 'Điều khoản vừa được cập nhật, vui lòng đọc lại trước khi đồng ý');
+  if (b.password != null && String(b.password) !== '' && b.password_confirm !== undefined && b.password !== b.password_confirm) throw err(400, 'Mật khẩu nhập lại không khớp');
+  if (b.avatar) { // kiểm tra trước để không tạo tài khoản dở dang
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.avatar));
+    if (!m) throw err(400, 'Ảnh không hợp lệ, chọn tệp JPEG, PNG hoặc WebP');
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > 300 * 1024) throw err(400, 'Ảnh quá lớn, tối đa 300KB');
+    if (!MAGIC[m[1]](buf)) throw err(400, 'Nội dung ảnh không hợp lệ');
+  }
+  const agents = store.read('agents');
+  if (idn && agents.some((a) => a.id_number === idn)) throw err(409, 'Số CMT/CCCD này đã được đăng ký mã Đại sứ');
+  const referrer = str(b.referrer_code, 40);
+  let upline = str(b.has_upline === 'no' ? '' : b.upline, 120);
+  if (!upline && referrer && agents.some((a) => a.code.toLowerCase() === referrer.toLowerCase())) upline = referrer;
+  const agent = require('./domain').registerAgent({ name, phone, email: b.email, province: b.province, upline, password: b.password, model: b.model });
+  const all = store.read('agents'); const a = all.find((x) => x.id === agent.id);
+  Object.assign(a, {
+    last_name: last || undefined, first_name: first || undefined, gender: b.gender || undefined, dob: dob || undefined, id_number: idn || undefined,
+    phone2: phone2 || undefined, job: str(b.job, 80) || undefined, referrer_code: referrer || undefined,
+    terms_accepted: { version: t.version, at: new Date().toISOString(), ip: String(ip || '').slice(0, 60) },
+  });
+  store.write('agents', all);
+  if (b.avatar) { try { setAvatar(a.id, b.avatar); } catch { /* đã kiểm tra trước, bỏ qua lỗi ghi tệp */ } }
+  return a;
+}
+
+module.exports = { termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
