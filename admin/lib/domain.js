@@ -343,6 +343,8 @@ function agentToday(agentId, now = new Date()) {
   const lastM = new Date(now); lastM.setUTCMonth(lastM.getUTCMonth() - 1);
   const prev = monthStats(mine, vnMonth(lastM.toISOString()));
   const s = cfg.settings();
+  const trend = [];
+  for (let i = 5; i >= 0; i--) { const dt = new Date(now); dt.setUTCDate(1); dt.setUTCMonth(dt.getUTCMonth() - i); const key = vnMonth(dt.toISOString()); trend.push({ key, ...monthStats(mine, key) }); }
   const goal = money(me.goal_monthly || s.defaultGoalMonthly);
   const pending = mine.filter((o) => o.status === 'deposited');
   const downline = agents.filter((a) => a.upline_id === agentId);
@@ -356,6 +358,7 @@ function agentToday(agentId, now = new Date()) {
   return {
     me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, must_change_password: !!me.must_change_password },
     month: { key: ym, ...st, pending_commission: pending.reduce((a, o) => a + (commissionFor(o.amount, o.line_id, o.created_at).amount || 0), 0), pending_orders: pending.length, prev_commission: prev.commission, change_pct: prev.commission ? Math.round(((st.commission - prev.commission) / prev.commission) * 100) : null },
+    trend,
     goal: { target: goal, achieved: st.commission, pct: goal ? Math.min(100, Math.round((st.commission / goal) * 100)) : 0, remaining: Math.max(0, goal - st.commission) },
     actions: { deposits_due: dueList, leads: leads.slice(0, 8), leads_total: leads.length },
     team: { size: downline.length, active: dst.filter((x) => x.status_layer === 'core' || x.status_layer === 'new').length, at_risk: dst.filter((x) => x.status_layer === 'at_risk').length, month_revenue: teamRevenue },

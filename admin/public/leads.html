@@ -63,7 +63,7 @@
     </a>
   </nav>
   <div class="sidebar-footer">
-    <div class="sidebar-footer-info">AMS Admin v1.0 · © 2026</div>
+    <div class="sidebar-footer-info">AMS Admin v1.0, © 2026</div>
   </div>
 </aside>
 
@@ -269,7 +269,7 @@ function renderLeads() {
       <tr>
         <td>
           <div class="bold">${lead.name || '—'}</div>
-          <div class="sub">${lead.phone || ''} ${lead.email ? '· ' + lead.email : ''}</div>
+          <div class="sub">${[lead.phone, lead.email].filter(Boolean).join(', ')}</div>
         </td>
         <td style="font-size:13px;font-family:monospace;font-weight:600;color:var(--navy)">${lead.affiliate_code || '—'}</td>
         <td style="font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${campName}">${campName}</td>
@@ -384,7 +384,7 @@ function viewLeadDetail(id) {
   const bodyHTML = `
     <div style="margin-bottom:20px;text-align:center;padding:16px;background:var(--bg);border-radius:var(--r-md)">
       <div style="font-size:18px;font-weight:800;color:var(--navy);margin-bottom:4px">${lead.name || '—'}</div>
-      <div style="font-size:13px;color:var(--txt2)">${lead.phone || ''} ${lead.email ? '· ' + lead.email : ''}</div>
+      <div style="font-size:13px;color:var(--txt2)">${[lead.phone, lead.email].filter(Boolean).join(', ')}</div>
       <div style="margin-top:10px"><span class="badge-status ${statusClass}">${statusText}</span></div>
     </div>
 

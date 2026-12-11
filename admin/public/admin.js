@@ -373,7 +373,7 @@ async function initAdminShell() {
   const items = ADMIN_NAV.filter((i) => i.label === 'Hệ thống' ? can('root') : (i.perm === 'root' ? me.role === 'root' : can(i.perm)));
 
   // Rebuild the whole sidebar so pages with broken/partial markup render identically
-  sidebar.innerHTML = `<div class="sidebar-logo"><div class="sidebar-logo-icon">AMS</div><div class="sidebar-logo-text">AMS Admin<small>Affiliate Management</small></div></div><nav class="sidebar-nav"></nav><div class="sidebar-footer"><div class="sidebar-footer-info">AMS Admin v1.0 · © 2026</div></div>`;
+  sidebar.innerHTML = `<div class="sidebar-logo"><div class="sidebar-logo-icon">AMS</div><div class="sidebar-logo-text">AMS Admin<small>Affiliate Management</small></div></div><nav class="sidebar-nav"></nav><div class="sidebar-footer"><div class="sidebar-footer-info">AMS Admin v1.0, © 2026</div></div>`;
   const nav = sidebar.querySelector('.sidebar-nav');
   nav.innerHTML = items.map((i) => i.href
     ? `<a href="${i.href}" class="sidebar-item${(current === i.href || (current === '' && i.href === 'index.html')) ? ' active' : ''}"><i class="fas ${i.icon}"></i> ${i.label}</a>`

@@ -95,8 +95,8 @@ async function load(){
   const r=await fetch('/api/v2/orders?'+qs()); if(!r.ok) return; const d=await r.json();
   $('sum').innerHTML=`<div class="stat-pill"><span>Số đơn</span><b>${d.total}</b></div><div class="stat-pill"><span>Doanh thu (đã thanh toán)</span><b>${money(d.revenue)}</b></div>`;
   $('tb').innerHTML=d.items.length?d.items.map(o=>`<tr>
-   <td><b>${o.id}</b></td><td>${esc(o.customer.name)}<br><small>${esc(o.customer.phone)}${o.customer.email?' · '+esc(o.customer.email):''}</small></td>
-   <td>${esc(o.product_name)}<br><small>${META.groups[o.product_group]||''} · ${esc(o.line_name||'')}</small></td>
+   <td><b>${o.id}</b></td><td>${esc(o.customer.name)}<br><small>${esc(o.customer.phone)}${o.customer.email?', '+esc(o.customer.email):''}</small></td>
+   <td>${esc(o.product_name)}<br><small>${META.groups[o.product_group]||''}, ${esc(o.line_name||'')}</small></td>
    <td>${o.order_type==='deposit'?'Cọc':'Trọn gói'}</td><td><b>${money(o.amount)}</b>${o.order_type==='deposit'?`<br><small>Cọc ${money(o.deposit_amount)}</small>`:''}</td>
    <td><span class="chip os-${o.status}">${OS[o.status]}</span>${o.due_at&&o.status==='deposited'?`<br><small>Hạn ${new Date(o.due_at).toLocaleDateString('vi-VN')}</small>`:''}</td>
    <td>${esc(o.voucher||'—')}</td><td>${esc(o.agent_code)}</td><td>${new Date(o.created_at).toLocaleDateString('vi-VN')}</td>
@@ -115,7 +115,7 @@ function openCreate(){
   showModal('Tạo đơn hàng',`<form id="of" class="form-grid" style="display:grid;gap:10px">
    <div><label class="form-label">Loại đơn</label><select class="form-select" name="type" onchange="document.getElementById('dep').style.display=this.value==='deposit'?'block':'none'"><option value="full">Trọn gói</option><option value="deposit">Đơn Cọc</option></select></div>
    <div><label class="form-label">Mã đại sứ *</label><input class="form-input" name="agent_code" required placeholder="GE-xxxxx"></div>
-   <div><label class="form-label">Dòng sản phẩm *</label><select class="form-select" name="line_id" onchange="fillVariants(this.value)">${META.catalog.lines.map(l=>`<option value="${l.id}">${esc(META.groups[l.group])} · ${esc(l.name)}</option>`).join('')}</select></div>
+   <div><label class="form-label">Dòng sản phẩm *</label><select class="form-select" name="line_id" onchange="fillVariants(this.value)">${META.catalog.lines.map(l=>`<option value="${l.id}">${esc(META.groups[l.group])}: ${esc(l.name)}</option>`).join('')}</select></div>
    <div><label class="form-label">Gói / biến thể (giá niêm yết)</label><select class="form-select" name="product_id" id="variant" onchange="setPrice()"></select></div>
    <div><label class="form-label">Giá trị đơn *</label><input class="form-input" name="amount" id="amount" type="number" min="1" required></div>
    <div id="dep" style="display:none"><label class="form-label">Tiền cọc *</label><input class="form-input" name="deposit_amount" type="number" min="1"></div>

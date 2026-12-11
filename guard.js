@@ -18,8 +18,8 @@
     var set = function (sel, t) { document.querySelectorAll(sel).forEach(function (e) { e.textContent = t; }); };
     window.addEventListener('DOMContentLoaded', apply); if (document.readyState !== 'loading') apply();
     function apply() {
-      set('#avatarTrigger, .pd-avatar', ini); set('.pd-name', me.name); set('.pd-tier', 'L' + me.level + ' ' + (LV[me.level] || ''));
-      document.querySelectorAll('.pd-meta').forEach(function (e) { e.innerHTML = ''; e.appendChild(document.createTextNode('Mã đại sứ: ' + me.code + ' · ')); var s = document.createElement('span'); s.className = 'pd-status'; s.textContent = me.link_active ? 'Đang hoạt động' : 'Chưa kích hoạt'; e.appendChild(s); });
+      set('#avatarTrigger, .pd-avatar', ini); set('.pd-name', me.name); set('.pd-tier', 'Cấp bậc: L' + me.level + ' ' + (LV[me.level] || ''));
+      document.querySelectorAll('.pd-meta').forEach(function (e) { e.textContent = 'Mã Đại sứ: ' + me.code; });
     }
   }
   document.addEventListener('click', function (e) {

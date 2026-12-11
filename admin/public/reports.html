@@ -44,10 +44,10 @@
 <script>
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleString('vi-VN'):'—';
 
-let META;const row=(r,k)=>`<tr><td><span class="rk r${r.rank}">${r.rank}</span></td><td><b>${esc(r.name)}</b><br><small>${esc(r.code)} · ${esc(r.province||'')}</small></td>${k==='rev'?`<td><b>${money(r.revenue)}</b></td><td>${r.orders}</td>`:`<td><b>${r.students}</b></td><td>${money(r.revenue)}</td>`}</tr>`;
+let META;const row=(r,k)=>`<tr><td><span class="rk r${r.rank}">${r.rank}</span></td><td><b>${esc(r.name)}</b><br><small>${esc(r.code)}, ${esc(r.province||'')}</small></td>${k==='rev'?`<td><b>${money(r.revenue)}</b></td><td>${r.orders}</td>`:`<td><b>${r.students}</b></td><td>${money(r.revenue)}</td>`}</tr>`;
 async function loadFunnel(){const p=new URLSearchParams();if($('ff').value)p.set('from',$('ff').value);if($('ft').value)p.set('to',$('ft').value);
  const d=await (await fetch('/api/v2/reports/funnel?'+p)).json();const mx=Math.max(1,d.steps[0].reached);
- $('funnel').innerHTML=d.steps.map(s=>`<div class="fbar"><div class="lb"><b>L${s.level}</b> ${esc(s.name)}</div><div class="tr"><i style="width:${s.reached/mx*100}%"></i></div><div class="v"><b>${s.reached}</b>${s.cr_prev==null?'':` · ${s.cr_prev}% so với bước trước`}</div></div>`).join('')||'';
+ $('funnel').innerHTML=d.steps.map(s=>`<div class="fbar"><div class="lb"><b>L${s.level}</b> ${esc(s.name)}</div><div class="tr"><i style="width:${s.reached/mx*100}%"></i></div><div class="v"><b>${s.reached}</b>${s.cr_prev==null?'':`, ${s.cr_prev}% so với bước trước`}</div></div>`).join('')||'';
  $('src').innerHTML=d.by_source.length?d.by_source.map(r=>`<tr><td>${esc(r.source)}</td><td>${r.total}</td><td>${r.registered}</td><td>${r.cr==null?'—':r.cr+'%'}</td></tr>`).join(''):'<tr><td colspan="4" class="empty-state">Chưa có dữ liệu</td></tr>';
  $('fnote').innerHTML=`Tổng ${d.total} người trong phễu (đã loại contact trùng). <b>${d.expired}</b> contact đã hết hạn giữ lead. ${d.excluded_legacy} đại sứ migrate từ hệ thống cũ không có lịch sử level nên không đưa vào phễu.`}
 async function loadLb(){const m=$('lm').value;const d=await (await fetch('/api/v2/reports/leaderboard'+(m?'?month='+m:''))).json();
