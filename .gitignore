@@ -3,3 +3,8 @@ Thumbs.db
 node_modules/
 .vscode/
 *.log
+admin/data/agents.json
+admin/data/orders.json
+admin/data/notifications.json
+admin/data/products.json
+admin/data/settings.json
