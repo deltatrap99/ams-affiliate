@@ -1,27 +1,187 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Đăng ký mã Đại sứ — AMS</title>
-<style>*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#0b2a6b,#1d4ed8);min-height:100vh;display:grid;place-items:center;padding:16px}
-form,.done{background:#fff;border-radius:16px;padding:28px;width:100%;max-width:440px;display:grid;gap:12px;box-shadow:0 20px 50px #0004}
-h1{margin:0;font-size:22px;color:#0f172a}p{margin:0;color:#64748b;font-size:13px}label{font-size:12px;font-weight:600;color:#334155}
-input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-top:4px}
-button{padding:12px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer}#err{color:#dc2626;font-size:13px;min-height:16px}
-.code{font-size:26px;font-weight:800;color:#2563eb;letter-spacing:1px}.done{display:none}</style></head>
+<meta name="theme-color" content="#2563eb">
+<title>Đăng ký mã Đại sứ — Galaxy Education</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/register.css">
+</head>
 <body>
-<form id="f"><h1>Đăng ký mã Đại sứ</h1><p>Hoàn tất để nhận mã và link giới thiệu hoạt động ngay.</p>
-<div><label>Họ và tên *</label><input name="name" required autocomplete="name"></div>
-<div><label>Số điện thoại *</label><input name="phone" type="tel" required></div>
-<div><label>Email *</label><input name="email" type="email" required></div>
-<div><label>Tỉnh/Thành phố *</label><input name="province" required list="prov"></div>
-<datalist id="prov"><option>Hà Nội</option><option>TP. Hồ Chí Minh</option><option>Đà Nẵng</option><option>Hải Phòng</option><option>Cần Thơ</option><option>Huế</option></datalist>
-<div><label>Upline (đúng Họ-Tên hoặc mã đại sứ)</label><input name="upline" placeholder="Ví dụ: Hoàng Thanh Dung hoặc GE-11198"></div>
-<div><label>Mật khẩu đăng nhập cổng Đại sứ * (tối thiểu 8 ký tự)</label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
-<div><label>Mô hình đối tác</label><select name="model" id="model"></select></div>
-<div id="err"></div><button>Đăng ký</button></form>
-<div class="done" id="done"><h1>Đăng ký thành công 🎉</h1><p>Mã đại sứ của bạn</p><div class="code" id="code"></div><p>Link giới thiệu đã hoạt động:</p><input id="link" readonly onclick="this.select()"><p>Chúng tôi đã gửi email chào mừng kèm hướng dẫn.</p><a href="/agent.html" style="text-align:center;padding:12px;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none">Vào cổng Đại sứ</a></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+</defs></svg>
+
+<header class="rg-top"><img src="/ge-wordmark.png" alt="Galaxy Education"><a class="btn sm" href="/agent.html"><span class="lg">Quay lại màn hình đăng nhập</span><span class="sm-t">Đăng nhập</span></a></header>
+
+<main class="rg-wrap">
+  <div class="rg-hero"><h1>Đăng ký mã Đại sứ</h1><p>Điền thông tin để nhận mã Đại sứ và link giới thiệu hoạt động ngay sau khi đăng ký.</p></div>
+
+  <form id="f" class="rg-card" novalidate autocomplete="on">
+    <section class="rg-sec"><h2><span class="n">1</span>Ảnh đại diện</h2><p class="sub">Không bắt buộc. Bạn có thể cập nhật lại sau trong Hồ sơ.</p>
+      <div class="av"><div class="av-pic" id="av-pic"><svg class="i"><use href="#i-cam"/></svg></div>
+        <div><div class="av-act"><button type="button" class="btn sm" id="av-pick">Chọn ảnh</button><button type="button" class="btn sm hide" id="av-del">Xóa ảnh</button></div>
+        <p>Chấp nhận JPEG, PNG, WebP. Ảnh được tự động thu nhỏ.</p></div>
+        <input type="file" id="av-file" accept="image/jpeg,image/png,image/webp" class="hide"></div>
+      <div class="fld"><p class="fe" id="e-avatar" style="display:block"></p></div>
+    </section>
+
+    <section class="rg-sec"><h2><span class="n">2</span>Thông tin cá nhân</h2><p class="sub">Nhập đúng thông tin trên giấy tờ tùy thân.</p>
+      <div class="grid">
+        <div class="fld" data-f="last_name"><label for="last_name">Họ<i>*</i></label><input class="fi" id="last_name" name="last_name" autocomplete="family-name" maxlength="60"><p class="fe"></p></div>
+        <div class="fld" data-f="first_name"><label for="first_name">Tên<i>*</i></label><input class="fi" id="first_name" name="first_name" autocomplete="given-name" maxlength="60"><p class="fe"></p></div>
+        <div class="fld" data-f="gender"><label for="gender">Giới tính<i>*</i></label><select class="fi" id="gender" name="gender"><option value="">Chọn giới tính</option></select><p class="fe"></p></div>
+        <div class="fld" data-f="email"><label for="email">Email cá nhân<i>*</i></label><input class="fi" id="email" name="email" type="email" autocomplete="email" inputmode="email"><p class="fe"></p></div>
+        <div class="fld" data-f="dob"><label for="dob">Ngày sinh<i>*</i></label><input class="fi" id="dob" name="dob" type="date" min="1920-01-01" autocomplete="bday"><p class="fe"></p></div>
+        <div class="fld" data-f="id_number"><label for="id_number">Số CMT/CCCD<i>*</i></label><input class="fi" id="id_number" name="id_number" inputmode="numeric" maxlength="12" placeholder="9 hoặc 12 chữ số"><p class="fe"></p></div>
+      </div>
+    </section>
+
+    <section class="rg-sec"><h2><span class="n">3</span>Liên hệ và khu vực</h2><p class="sub">Số điện thoại 1 dùng để đăng nhập và nhận thông báo.</p>
+      <div class="grid">
+        <div class="fld" data-f="phone"><label for="phone">Số điện thoại 1<i>*</i></label><div class="pre"><span class="cc">+84</span><input class="fi" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="912345678"></div><p class="fe"></p></div>
+        <div class="fld" data-f="phone2"><label for="phone2">Số điện thoại 2</label><div class="pre"><span class="cc">+84</span><input class="fi" id="phone2" name="phone2" type="tel" inputmode="tel" placeholder="Không bắt buộc"></div><p class="fe"></p></div>
+        <div class="fld" data-f="job"><label for="job">Nghề nghiệp</label><select class="fi" id="job" name="job"><option value="">Chọn nghề nghiệp</option></select><p class="fe"></p></div>
+        <div class="fld" data-f="province"><label for="province">Tỉnh/thành phố<i>*</i></label><select class="fi" id="province" name="province"><option value="">Chọn tỉnh/thành phố</option></select><p class="fe"></p></div>
+      </div>
+    </section>
+
+    <section class="rg-sec"><h2><span class="n">4</span>Người giới thiệu</h2><p class="sub">Nếu có đại sứ giới thiệu bạn, nhập mã để được ghi nhận vào đúng đội nhóm.</p>
+      <div class="grid">
+        <div class="fld" data-f="referrer_code"><label for="referrer_code">Mã đại sứ giới thiệu</label><input class="fi" id="referrer_code" name="referrer_code" placeholder="Ví dụ: GE-11198" autocapitalize="characters" maxlength="40"><p class="fe"></p></div>
+        <div class="fld"><span class="lbl">Bạn đã có đại sứ cấp trên?</span><div class="seg" id="seg-up" role="group" aria-label="Đã có đại sứ cấp trên"><button type="button" data-v="no" aria-pressed="true">Không</button><button type="button" data-v="yes" aria-pressed="false">Có</button></div></div>
+        <div class="fld full hide" data-f="upline" id="up-wrap"><label for="upline">Đại sứ cấp trên<i>*</i></label><input class="fi" id="upline" name="upline" placeholder="Nhập đúng Họ Tên hoặc mã đại sứ, ví dụ: Hoàng Thanh Dung hoặc GE-11198" maxlength="120"><p class="fe"></p></div>
+      </div>
+    </section>
+
+    <section class="rg-sec"><h2><span class="n">5</span>Tài khoản đăng nhập</h2><p class="sub">Dùng mã Đại sứ và mật khẩu này để vào cổng Đại sứ.</p>
+      <div class="grid">
+        <div class="fld" data-f="password"><label for="password">Mật khẩu<i>*</i></label><div class="pw"><input class="fi" id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Tối thiểu 8 ký tự"><button type="button" aria-label="Hiện mật khẩu" data-eye="password"><svg class="i"><use href="#i-eye"/></svg></button></div><p class="fe"></p></div>
+        <div class="fld" data-f="password_confirm"><label for="password_confirm">Nhập lại mật khẩu<i>*</i></label><div class="pw"><input class="fi" id="password_confirm" name="password_confirm" type="password" autocomplete="new-password"><button type="button" aria-label="Hiện mật khẩu" data-eye="password_confirm"><svg class="i"><use href="#i-eye"/></svg></button></div><p class="fe"></p></div>
+        <div class="fld full" data-f="model"><label for="model">Mô hình đối tác</label><select class="fi" id="model" name="model"></select></div>
+      </div>
+    </section>
+
+    <div class="agree" id="agree">
+      <div class="row"><input type="checkbox" class="chk" id="chk" aria-describedby="agree-e"><label for="chk">Tôi đồng ý với <a href="#" id="open-terms">Điều khoản dịch vụ</a> <span style="color:var(--bad)">*</span></label><span class="st" id="agree-st">Chưa đọc</span></div>
+      <p class="fe" id="agree-e">Bạn cần đọc hết và đồng ý Điều khoản và chính sách để đăng ký.</p>
+    </div>
+    <div class="rg-alert hide" id="alert" role="alert"></div>
+    <div class="rg-bar"><span class="grow" id="bar-hint">Hoàn tất mọi mục có dấu * rồi bấm Đăng ký.</span><a class="btn" href="/agent.html">Quay lại màn hình đăng nhập</a><button class="btn pri" id="go" type="submit" disabled>Đăng ký</button></div>
+  </form>
+
+  <div class="rg-card done hide" id="done"><div class="ok"><svg class="i"><use href="#i-check"/></svg></div><h2>Đăng ký thành công</h2><p>Mã Đại sứ của bạn</p><div class="code" id="code"></div>
+    <p>Link giới thiệu đã hoạt động</p><div class="linkrow"><input class="fi" id="link" readonly><button class="btn" id="copy" type="button">Sao chép</button></div>
+    <p>Đăng nhập bằng mã Đại sứ và mật khẩu bạn vừa tạo. Email chào mừng kèm hướng dẫn sẽ được gửi tới bạn.</p>
+    <a class="btn pri" href="/agent.html" style="min-width:220px">Vào cổng Đại sứ</a></div>
+</main>
+
+<div class="tm hide" id="tm" role="dialog" aria-modal="true" aria-labelledby="tm-title">
+  <div class="tm-top"><img src="/ge-wordmark.png" alt="Galaxy Education"><button type="button" class="btn sm" id="tm-back"><span class="lg">Quay lại biểu mẫu</span><span class="sm-t">Quay lại</span></button></div>
+  <div class="tm-main">
+    <div class="tm-hd"><div class="sh"><svg class="i"><use href="#i-shield"/></svg></div><div><span class="chip">Đơn vị: AMS</span><h2 id="tm-title">Điều khoản và chính sách</h2><p>Đọc đầy đủ nội dung trước khi xác nhận đăng ký mã Đại sứ.</p></div></div>
+    <div class="tm-grid">
+      <aside class="tm-info"><h3>Thông tin người dùng</h3><dl>
+        <div><dt>Họ tên</dt><dd id="ti-name">-</dd></div><div><dt>Điện thoại</dt><dd id="ti-phone">-</dd></div>
+        <div><dt>Email</dt><dd id="ti-email">-</dd></div><div><dt>Địa chỉ</dt><dd id="ti-prov">-</dd></div></dl></aside>
+      <section class="tm-doc"><header><span id="tm-doc-title">Điều khoản và chính sách</span><span class="st" id="tm-st">Đang đọc</span></header><div class="bar"><i id="tm-bar"></i></div><div class="doc" id="tm-doc" tabindex="0"></div></section>
+    </div>
+  </div>
+  <div class="tm-foot"><span class="hint" id="tm-hint">Cuộn xuống cuối nội dung để bật nút Đồng ý.</span><button type="button" class="btn" id="tm-no">Từ chối</button><button type="button" class="btn pri" id="tm-yes" disabled>Đồng ý</button></div>
+</div>
+
 <script>
-const up=new URLSearchParams(location.search).get('upline');if(up)document.querySelector('[name=upline]').value=up;
-fetch('/api/public/meta').then(r=>r.json()).then(m=>{model.innerHTML=Object.entries(m.models).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')});
-f.onsubmit=async e=>{e.preventDefault();err.textContent='';const r=await fetch('/api/public/register-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});const d=await r.json();
-if(r.ok){f.style.display='none';done.style.display='grid';code.textContent=d.code;link.value=d.affiliate_link}else err.textContent=d.error||'Có lỗi xảy ra'};
-</script></body></html>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S={terms:null,accepted:'',avatar:'',up:'no',ready:false};
+const f=$('#f');
+const val=n=>(f.elements[n].value||'').trim();
+const digits=s=>String(s||'').replace(/\D/g,'');
+const fillSel=(el,arr)=>arr.forEach(x=>{const o=document.createElement('option');o.value=o.textContent=x;el.appendChild(o)});
+
+/* ---------- Tải dữ liệu ---------- */
+async function boot(){
+  try{
+    const [m,t]=await Promise.all([fetch('/api/public/meta').then(r=>r.json()),fetch('/api/public/terms').then(r=>r.json())]);
+    fillSel(f.gender,m.genders);fillSel(f.job,m.jobs);fillSel(f.province,m.provinces);
+    f.model.innerHTML=Object.entries(m.models).map(([k,v])=>`<option value="${k}">${v.replace(/[<&]/g,'')}</option>`).join('');
+    S.terms=t;S.ready=true;
+  }catch{showAlert('Không kết nối được máy chủ. Vui lòng tải lại trang hoặc thử lại sau ít phút.')}
+  const up=new URLSearchParams(location.search).get('upline');if(up)f.referrer_code.value=up;
+  f.dob.max=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+}
+
+/* ---------- Kiểm tra dữ liệu (cùng quy tắc với máy chủ) ---------- */
+const rules={
+  last_name:v=>v?'':'Vui lòng nhập Họ',first_name:v=>v?'':'Vui lòng nhập Tên',
+  gender:v=>v?'':'Vui lòng chọn giới tính',
+  email:v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?'':'Email không hợp lệ',
+  dob:v=>!v?'Vui lòng nhập ngày sinh':v>f.dob.max?'Ngày sinh không được ở tương lai':v<'1920-01-01'?'Ngày sinh không hợp lệ':'',
+  id_number:v=>/^(\d{9}|\d{12})$/.test(v.replace(/\s/g,''))?'':'Số CMT/CCCD gồm 9 hoặc 12 chữ số',
+  phone:v=>normPhone(v).length===10?'':'Số điện thoại không hợp lệ (ví dụ 0912345678)',
+  phone2:v=>!v||normPhone(v).length===10?'':'Số điện thoại 2 không hợp lệ',
+  province:v=>v?'':'Vui lòng chọn tỉnh/thành phố',
+  upline:v=>S.up==='yes'&&!v?'Nhập Họ Tên hoặc mã của đại sứ cấp trên':'',
+  password:v=>v.length>=8?'':'Mật khẩu tối thiểu 8 ký tự',
+  password_confirm:v=>v===f.password.value?'':'Mật khẩu nhập lại không khớp',
+};
+function normPhone(v){let d=digits(v);if(d.startsWith('84'))d=d.slice(2);if(!d.startsWith('0'))d='0'+d;return d}
+function setErr(n,msg){const w=f.querySelector(`[data-f="${n}"]`);if(!w)return;w.classList.toggle('bad',!!msg);const e=w.querySelector('.fe');if(e)e.textContent=msg||'';const i=w.querySelector('.fi');if(i)i.setAttribute('aria-invalid',msg?'true':'false')}
+function check(names){let first=null;for(const n of names||Object.keys(rules)){const v=n==='password'||n==='password_confirm'?f.elements[n].value:val(n);const m=rules[n](v);setErr(n,m);if(m&&!first)first=n}return first}
+Object.keys(rules).forEach(n=>{const el=f.elements[n];el.addEventListener('blur',()=>{if(el.value||el.closest('.fld').classList.contains('bad'))check([n])});el.addEventListener('input',()=>{if(el.closest('.fld').classList.contains('bad'))check([n]);if(n==='password'&&f.password_confirm.value)check(['password_confirm'])})});
+f.id_number.addEventListener('input',()=>{f.id_number.value=f.id_number.value.replace(/[^\d]/g,'')});
+function showAlert(m){const a=$('#alert');a.textContent=m;a.classList.toggle('hide',!m);if(m)a.scrollIntoView({block:'center',behavior:'smooth'})}
+
+/* ---------- Người giới thiệu ---------- */
+$('#seg-up').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.up=b.dataset.v;$$('#seg-up button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));$('#up-wrap').classList.toggle('hide',S.up!=='yes');if(S.up!=='yes')setErr('upline','');else f.upline.focus()});
+
+/* ---------- Mật khẩu ---------- */
+$$('[data-eye]').forEach(b=>b.addEventListener('click',()=>{const i=f.elements[b.dataset.eye];const show=i.type==='password';i.type=show?'text':'password';b.firstElementChild.firstElementChild.setAttribute('href',show?'#i-eyeoff':'#i-eye');b.setAttribute('aria-label',show?'Ẩn mật khẩu':'Hiện mật khẩu')}));
+
+/* ---------- Ảnh đại diện (thu nhỏ 256px, JPEG) ---------- */
+$('#av-pick').onclick=()=>$('#av-file').click();
+$('#av-del').onclick=()=>setAvatar('');
+function setAvatar(d){S.avatar=d;const p=$('#av-pic');p.innerHTML=d?'':'<svg class="i"><use href="#i-cam"/></svg>';if(d){const im=new Image();im.alt='Ảnh đại diện';im.src=d;p.appendChild(im)}$('#av-del').classList.toggle('hide',!d);$('#av-pick').textContent=d?'Đổi ảnh':'Chọn ảnh';$('#e-avatar').textContent=''}
+$('#av-file').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){$('#e-avatar').textContent='Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP';return}
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,256,256);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(url);setAvatar(c.toDataURL('image/jpeg',.85))};
+  im.onerror=()=>{URL.revokeObjectURL(url);$('#e-avatar').textContent='Không đọc được ảnh này, hãy chọn ảnh khác'};im.src=url});
+
+/* ---------- Điều khoản ---------- */
+const tm=$('#tm'),doc=$('#tm-doc');let lastFocus=null,read=false;
+function renderTerms(){const t=S.terms;$('#tm-title').textContent=t.title;$('#tm-doc-title').textContent=t.title;doc.innerHTML=t.html}
+function progress(){const max=doc.scrollHeight-doc.clientHeight;const p=max<=4?1:Math.min(1,doc.scrollTop/max);$('#tm-bar').style.width=Math.round(p*100)+'%';
+  if(!read&&(max<=4||doc.scrollTop+doc.clientHeight>=doc.scrollHeight-10)){read=true}
+  $('#tm-st').textContent=read?'Đã đọc hết':'Đang đọc';$('#tm-st').classList.toggle('ok',read);$('#tm-yes').disabled=!read;
+  const h=$('#tm-hint');h.textContent=read?'Bạn đã đọc hết. Bấm Đồng ý để tiếp tục.':'Cuộn xuống cuối nội dung để bật nút Đồng ý.';h.classList.toggle('ok',read)}
+function openTerms(){if(!S.ready){showAlert('Chưa tải được điều khoản, vui lòng tải lại trang.');return}
+  lastFocus=document.activeElement;renderTerms();
+  $('#ti-name').textContent=[val('last_name'),val('first_name')].filter(Boolean).join(' ')||'-';$('#ti-phone').textContent=val('phone')?'+84'+normPhone(val('phone')).slice(1):'-';$('#ti-email').textContent=val('email')||'-';$('#ti-prov').textContent=val('province')||'-';
+  read=S.accepted===S.terms.version;doc.scrollTop=0;tm.classList.remove('hide');document.body.style.overflow='hidden';requestAnimationFrame(()=>{progress();doc.focus()})}
+function closeTerms(){tm.classList.add('hide');document.body.style.overflow='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+doc.addEventListener('scroll',progress,{passive:true});addEventListener('resize',()=>{if(!tm.classList.contains('hide'))progress()});
+function setAccepted(v){S.accepted=v?S.terms.version:'';$('#chk').checked=!!v;const st=$('#agree-st');st.textContent=v?'Đã đồng ý':'Chưa đọc';st.classList.toggle('ok',!!v);$('#agree').classList.remove('bad');$('#go').disabled=!v;$('#bar-hint').textContent=v?'Sẵn sàng. Bấm Đăng ký để nhận mã Đại sứ.':'Hoàn tất mọi mục có dấu * rồi bấm Đăng ký.'}
+$('#open-terms').addEventListener('click',e=>{e.preventDefault();openTerms()});
+$('#chk').addEventListener('click',e=>{e.preventDefault();if(S.accepted){setAccepted(false)}else openTerms()});
+$('#tm-yes').onclick=()=>{if(!read)return;setAccepted(true);closeTerms();showAlert('')};
+const decline=()=>{setAccepted(false);closeTerms()};
+$('#tm-no').onclick=decline;$('#tm-back').onclick=()=>{closeTerms()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!tm.classList.contains('hide'))closeTerms()});
+
+/* ---------- Gửi đăng ký ---------- */
+f.addEventListener('submit',async e=>{e.preventDefault();showAlert('');
+  const bad=check();if(bad){const el=f.elements[bad];el.scrollIntoView({block:'center',behavior:'smooth'});el.focus({preventScroll:true});return}
+  if(!S.accepted){$('#agree').classList.add('bad');return}
+  const b=$('#go');b.disabled=true;b.textContent='Đang đăng ký...';
+  const body={last_name:val('last_name'),first_name:val('first_name'),gender:val('gender'),email:val('email'),dob:val('dob'),id_number:val('id_number'),phone:normPhone(val('phone')),phone2:val('phone2')?normPhone(val('phone2')):'',job:val('job'),province:val('province'),referrer_code:val('referrer_code'),has_upline:S.up,upline:S.up==='yes'?val('upline'):'',password:f.password.value,password_confirm:f.password_confirm.value,model:f.model.value,avatar:S.avatar,accepted_terms:true,terms_version:S.accepted};
+  try{const r=await fetch('/api/public/register-agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));
+    if(r.ok){f.classList.add('hide');$('.rg-hero').classList.add('hide');$('#done').classList.remove('hide');$('#code').textContent=d.code;$('#link').value=d.affiliate_link;scrollTo({top:0,behavior:'smooth'})}
+    else{if(r.status===409&&/Điều khoản/.test(d.error||'')){setAccepted(false);S.terms=await fetch('/api/public/terms').then(x=>x.json())}showAlert(d.error||'Có lỗi xảy ra, vui lòng thử lại')}
+  }catch{showAlert('Không kết nối được máy chủ. Vui lòng thử lại.')}
+  b.textContent='Đăng ký';b.disabled=!S.accepted});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#link').value);$('#copy').textContent='Đã sao chép'}catch{$('#link').select()}setTimeout(()=>$('#copy').textContent='Sao chép',1800)};
+boot();
+</script>
+</body></html>

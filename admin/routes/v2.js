@@ -24,7 +24,7 @@ pub.post('/register-agent', (req, res) => {
   if (Date.now() - rec.t > 3600000) { rec.n = 0; rec.t = Date.now(); }
   if (++rec.n > 20) return res.status(429).json({ error: 'Thử lại sau' });
   hits.set(req.ip, rec);
-  try { const a = d.registerAgent(req.body || {}); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level, can_login: !!a.password_hash }); }
+  try { const a = portal.registerPublic(req.body || {}, req.ip); res.status(201).json({ code: a.code, affiliate_link: a.affiliate_link, level: a.level, can_login: !!a.password_hash }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 pub.post('/ldp-lead', (req, res) => {
@@ -43,7 +43,8 @@ pub.post('/prospect', (req, res) => {
   try { const b = req.body || {}; const p = d.createProspect({ ...b, source: b.source === 'testsite' ? 'testsite' : 'landing' }); res.status(201).json({ ok: true, duplicate: !!p.duplicate_of }); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
-pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS }));
+pub.get('/meta', (_req, res) => res.json({ models: cfg.PARTNER_MODELS, ...portal.registerMeta() }));
+pub.get('/terms', (_req, res) => res.json(portal.termsPublic()));
 
 /* Authenticated admin API */
 const api = express.Router();
