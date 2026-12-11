@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard New Agent — AMS Admin</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .lead-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .lead-kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md);
+      padding: 18px 20px; text-align: center; transition: var(--tr);
+    }
+    .lead-kpi:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+    .lead-kpi-label { font-size: 11px; font-weight: 600; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+    .lead-kpi-val { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+    .lead-kpi.total .lead-kpi-val { color: var(--blue); }
+    .lead-kpi.valid .lead-kpi-val { color: var(--green-dk); }
+    .lead-kpi.rejected .lead-kpi-val { color: var(--red-dk); }
+    .lead-kpi.pending .lead-kpi-val { color: var(--yellow-dk); }
+
+    .action-btns { display: flex; gap: 4px; }
+    .lead-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lead-detail-item { padding: 10px 14px; background: var(--bg); border-radius: var(--r-sm); }
+    .lead-detail-item .label { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    .lead-detail-item .value { font-size: 13px; font-weight: 600; color: var(--txt); }
+  </style>
+
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.error('SW init failed:', err));
+      });
+    }
+  </script>
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.os-paid{background:#d1fae5;color:#065f46}.os-deposited{background:#fef3c7;color:#92400e}.os-cancelled{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;cursor:pointer;min-width:110px}
+.stat-pill b{display:block;font-size:20px}.stat-pill.on{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb22}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.row-actions{display:flex;gap:6px;justify-content:center}.mini{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Dashboard New Agent</span></div></div>
+  <div class="header-right">
+    <div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button>
+  </div>
+</header>
+<main class="admin-main">
+  <div class="page-header"><div><h1 class="page-title">Dashboard New Agent</h1><p class="page-sub">Tiến độ L4 → L7 của đại sứ mới (90 ngày) và doanh thu theo nhóm sản phẩm</p></div></div>
+  <div class="stat-row" id="kpi"></div>
+  <div class="card" style="margin-bottom:18px"><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Mã</th><th>Họ tên</th><th>Tỉnh/Thành</th><th>Level</th><th>Status Layer</th><th>Ngày kể từ L4</th><th>Time to Active</th><th>Link affiliate</th></tr></thead><tbody id="tb"></tbody></table></div></div></div>
+  <h2 style="font-size:16px;margin:18px 0 10px">Doanh thu & học viên theo nhóm sản phẩm</h2>
+  <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table class="data-table"><thead><tr><th>Nhóm</th><th>Hình thức</th><th>Số đơn</th><th>Số học viên</th><th>Doanh thu</th><th>Hoa hồng</th></tr></thead><tbody id="rg"></tbody></table></div></div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleDateString('vi-VN'):'—';
+
+(async()=>{const M=await (await fetch('/api/v2/meta')).json();
+ const d=await (await fetch('/api/v2/dashboard/new-agents')).json();const k=d.kpi;
+ const pill=(l,v,t)=>`<div class="stat-pill"><span>${l}</span><b>${v}</b><small>${t||''}</small></div>`;
+ $('kpi').innerHTML=pill('Agent mới (90 ngày)',k.new_agents_90d)+pill('% Active ≤30 ngày',k.pct_active_30d==null?'—':k.pct_active_30d+'%','Mục tiêu ≥ 14%')+pill('Time to Active TB',k.avg_time_to_active_days==null?'—':k.avg_time_to_active_days+' ngày','Mục tiêu ≤ 15')+pill('Chuyển đổi L0→L4',k.recruit_conversion_l0_l4==null?'—':k.recruit_conversion_l0_l4+'%','Mục tiêu ≥ 60%');
+ $('tb').innerHTML=d.rows.length?d.rows.map(r=>`<tr><td><b>${esc(r.code)}</b></td><td>${esc(r.name)}</td><td>${esc(r.province)}</td><td>L${r.level} ${esc(r.level_name)}</td><td>${r.status_layer?`<span class="chip st-${r.status_layer}">${M.statusLabels[r.status_layer]}</span>`:''}</td><td>${r.days_since_l4}</td><td>${r.days_to_active==null?'Chưa có đơn':r.days_to_active+' ngày'}</td><td>${r.link_active?'Active':'—'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty-state">Chưa có agent mới</td></tr>';
+ const g=await (await fetch('/api/v2/reports/revenue-by-group')).json();
+ $('rg').innerHTML=g.rows.map(r=>`<tr><td>${esc(M.groups[r.group]||r.group)}</td><td>${r.kind==='self_learn'?'Self-learn':'Live'}</td><td>${r.orders}</td><td>${r.students}</td><td><b>${money(r.revenue)}</b></td><td>${money(r.commission)}</td></tr>`).join('')+`<tr><td colspan="2"><b>Tổng</b></td><td><b>${g.total.orders}</b></td><td></td><td><b>${money(g.total.revenue)}</b></td><td><b>${money(g.total.commission)}</b></td></tr>`;
+})();
+</script></body></html>

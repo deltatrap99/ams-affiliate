@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thư viện bán hàng — AMS Admin</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    .lead-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .lead-kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md);
+      padding: 18px 20px; text-align: center; transition: var(--tr);
+    }
+    .lead-kpi:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+    .lead-kpi-label { font-size: 11px; font-weight: 600; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+    .lead-kpi-val { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+    .lead-kpi.total .lead-kpi-val { color: var(--blue); }
+    .lead-kpi.valid .lead-kpi-val { color: var(--green-dk); }
+    .lead-kpi.rejected .lead-kpi-val { color: var(--red-dk); }
+    .lead-kpi.pending .lead-kpi-val { color: var(--yellow-dk); }
+
+    .action-btns { display: flex; gap: 4px; }
+    .lead-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lead-detail-item { padding: 10px 14px; background: var(--bg); border-radius: var(--r-sm); }
+    .lead-detail-item .label { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    .lead-detail-item .value { font-size: 13px; font-weight: 600; color: var(--txt); }
+  </style>
+
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.error('SW init failed:', err));
+      });
+    }
+  </script>
+<style>
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.st-new{background:#dbeafe;color:#1d4ed8}.st-core{background:#d1fae5;color:#065f46}.st-at_risk{background:#fef3c7;color:#92400e}.st-inactive{background:#e5e7eb;color:#374151}.st-churned{background:#fee2e2;color:#991b1b}
+.os-paid{background:#d1fae5;color:#065f46}.os-deposited{background:#fef3c7;color:#92400e}.os-cancelled{background:#fee2e2;color:#991b1b}
+.stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.stat-pill{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 16px;cursor:pointer;min-width:110px}
+.stat-pill b{display:block;font-size:20px}.stat-pill.on{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb22}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filters .form-input,.filters .form-select{font-size:12px;width:auto;flex:1 1 150px;min-width:120px}
+.row-actions{display:flex;gap:6px;justify-content:center}.mini{padding:5px 10px;font-size:11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer}
+.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="admin-sidebar"></aside>
+<header class="admin-header">
+  <div class="header-left"><div class="header-breadcrumb">Admin / <span>Thư viện bán hàng</span></div></div>
+  <div class="header-right">
+    <div class="header-admin-name"></div><div class="admin-avatar"></div>
+    <button class="btn-logout"><i class="fas fa-right-from-bracket"></i> Đăng xuất</button>
+  </div>
+</header>
+<main class="admin-main">
+  <div class="page-header"><div><h1 class="page-title">Thư viện bán hàng</h1><p class="page-sub">Script tư vấn mẫu theo tình huống và kho slide workshop</p></div></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="font-size:16px;margin:0">Script tư vấn</h2><button class="btn btn-primary" onclick="addItem('scripts')">Thêm script</button></div>
+  <div id="scripts" style="display:grid;gap:12px;margin-bottom:26px"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="font-size:16px;margin:0">Kho slide workshop</h2><button class="btn btn-primary" onclick="addItem('slides')">Thêm slide</button></div>
+  <div id="slides" style="display:grid;gap:12px"></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>(n||0).toLocaleString('vi-VN')+'đ';const dt=s=>s?new Date(s).toLocaleDateString('vi-VN'):'—';
+
+const ST={first_meeting:'Gặp khách lần đầu',objection:'Xử lý từ chối',closing:'Chốt deal',follow_up:'Follow-up sau tư vấn'};
+async function load(){const L=await (await fetch('/api/v2/library')).json();
+ $('scripts').innerHTML=L.scripts.length?L.scripts.map(s=>`<div class="card"><div class="card-body"><span class="chip st-new">${esc(ST[s.stage]||s.stage)}</span> <b style="margin-left:6px">${esc(s.title)}</b><p style="white-space:pre-wrap;margin:8px 0 0;color:#475569;font-size:13px">${esc(s.body)}</p><div style="margin-top:8px"><button class="mini" onclick="copyT(this)" data-t="${esc(s.body)}">Sao chép</button> <button class="mini" onclick="del('scripts','${s.id}')">Xoá</button></div></div></div>`).join(''):'<div class="empty-state">Chưa có script</div>';
+ $('slides').innerHTML=L.slides.length?L.slides.map(s=>`<div class="card"><div class="card-body"><b>${esc(s.title)}</b> <small>${esc(s.tags||'')}</small><div style="margin-top:6px"><a class="mini" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Mở slide</a> <button class="mini" onclick="del('slides','${s.id}')">Xoá</button></div></div></div>`).join(''):'<div class="empty-state">Chưa có slide. Thêm link Google Slides/Drive.</div>'}
+function copyT(b){navigator.clipboard.writeText(b.dataset.t);showToast('Đã sao chép','success')}
+async function del(k,id){if(!confirm('Xoá mục này?'))return;await fetch(`/api/v2/library/${k}/${id}`,{method:'DELETE'});load()}
+function addItem(k){const sc=k==='scripts';showModal(sc?'Thêm script':'Thêm slide',`<form id="lf" style="display:grid;gap:10px"><input class="form-input" name="title" placeholder="Tiêu đề *" required>${sc?`<select class="form-select" name="stage">${Object.entries(ST).map(([a,b])=>`<option value="${a}">${b}</option>`).join('')}</select><textarea class="form-input" name="body" rows="6" placeholder="Nội dung script"></textarea>`:'<input class="form-input" name="url" placeholder="Link slide (https://...) *" required><input class="form-input" name="tags" placeholder="Tag (workshop, funix...)">'}</form>`,{footerHTML:`<button class="btn btn-outline" onclick="hideModal()">Huỷ</button><button class="btn btn-primary" onclick="save('${k}')">Lưu</button>`})}
+async function save(k){const b=Object.fromEntries(new FormData($('lf')));if(k==='slides'&&!/^https:\/\//.test(b.url||'')){return showToast('Link phải bắt đầu bằng https://','error')}
+ const r=await fetch('/api/v2/library/'+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.ok){hideModal();load()}else showToast((await r.json()).error,'error')}
+load();
+</script></body></html>

@@ -69,3 +69,35 @@ test('bộ lọc đơn nâng cao + CSV', () => {
   const csv = d.toCSV(d.listOrders({}).items, [['id', 'Mã'], [(o) => o.customer.name, 'KH']]);
   assert.match(csv, /Lê Văn Z/);
 });
+
+test('Kho Contact: cảnh báo trùng, noti upline L0, liên kết khi đăng ký mã', () => {
+  const up = store.read('agents')[0];
+  const c1 = d.createContact({ name: 'Ứng viên A', phone: '+84 912 000 111', email: 'ua@x.vn', upline_code: up.code });
+  assert.equal(c1.duplicate_of, null); assert.equal(c1.phone, '0912000111');
+  assert.ok(store.read('notifications').some((n) => n.to === up.id && n.type === 'new_lead_l0'));
+  const c2 = d.createContact({ name: 'A trùng', phone: '0912000111' });
+  assert.equal(c2.duplicate_of.type, 'contact');
+  const c3 = d.createContact({ name: 'Trùng đại sứ', phone: up.phone });
+  assert.equal(c3.duplicate_of.type, 'agent');
+  d.registerAgent({ name: 'Ứng viên A', phone: '0912000111', email: 'ua@x.vn', province: 'Huế' });
+  const ct = store.read('contacts').find((x) => x.id === c1.id);
+  assert.equal(ct.level, 4); assert.ok(ct.agent_id);
+});
+test('Job đơn đến hạn (6h) và contact quá hạn chạy một lần', () => {
+  const [, b] = store.read('agents');
+  const o = d.createOrder({ agent_id: b.id, product_id: 'gr-vn-1', customer: cust, type: 'deposit', deposit_amount: 100000 });
+  const orders = store.read('orders'); orders.find((x) => x.id === o.id).due_at = new Date(Date.now() + 3600000).toISOString(); store.write('orders', orders);
+  assert.equal(d.runJobs().dueSoon, 1); assert.equal(d.runJobs().dueSoon, 0);
+  d.createContact({ name: 'Ứng viên B', phone: '0933999888', upline_code: store.read('agents')[0].code });
+  const far = d.runJobs(new Date(Date.now() + 8 * 86400000));
+  assert.ok(far.staleContacts >= 1);
+});
+test('Doanh thu theo nhóm SP, batch cấp bậc, Dashboard New Agent', () => {
+  const r = d.revenueByGroup();
+  assert.ok(r.rows.find((x) => x.group === 'icanconnect') && r.total.revenue > 0);
+  const a = store.read('agents')[1];
+  const res = d.batchLevel(`code,level\n${a.code},9\nXX-1,3\n${a.code},12`);
+  assert.equal(res.updated, 1); assert.equal(res.errors.length, 2);
+  const dash = d.newAgentDashboard();
+  assert.ok(dash.kpi.new_agents_90d >= 1); assert.ok(dash.kpi.recruit_conversion_l0_l4 > 0);
+});

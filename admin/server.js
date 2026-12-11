@@ -107,6 +107,7 @@ require('./lib/seed').seed();
 const v2 = require('./routes/v2');
 app.use('/api/public', v2.pub);
 app.use('/api/v2', requireAuth, v2.api);
+setInterval(() => { try { require('./lib/domain').runJobs(); } catch (e) { console.error('jobs', e.message); } }, 15 * 60 * 1000).unref();
 
 // ---------------------------------------------------------------------------
 // Generic CRUD factory
