@@ -84,7 +84,7 @@ router.post('/orders/:id/complete-deposit', wrap((req) => {
 router.get('/catalog', wrap(() => {
   const cat = store.read('catalog'); const now = new Date().toISOString();
   return {
-    groups: cfg.PRODUCT_GROUPS,
+    groups: cfg.PRODUCT_GROUPS, period: (d.commissionTable(now) || {}).period || null,
     lines: cat.lines.map((l) => ({ id: l.id, name: l.name, group: l.group, rate: d.commissionFor(100, l.id, now).rate, variants: cat.variants.filter((v) => v.line_id === l.id).map((v) => ({ id: v.id, name: v.name, price: v.price })) })),
   };
 }));

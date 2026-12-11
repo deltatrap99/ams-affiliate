@@ -244,6 +244,11 @@ async function vMe() {
     <div class="card"><h3>Mã QR & link của tôi</h3><div class="seg"><button class="${S.qrTab === 'sell' ? 'on' : ''}" data-act="qrtab" data-k="sell">Bán hàng</button><button class="${S.qrTab === 'recruit' ? 'on' : ''}" data-act="qrtab" data-k="recruit">Tuyển dụng</button></div>
       <div class="qr"><img alt="Mã QR" src="/api/agent/qr.svg?t=${S.qrTab === 'sell' ? 'sell' : 'recruit'}&v=${esc(me.code)}"><div class="linkbox"><input readonly value="${esc(link)}" onclick="this.select()"></div>
       <div class="two" style="width:100%"><button class="btn ghost" data-act="copyText" data-text="${esc(link)}">${ico('copy')} Sao chép</button><button class="btn" data-act="share" data-text="${esc(link)}">${ico('share')} Chia sẻ</button></div></div></div>
+    <div class="card"><h3>Chiến dịch & tài nguyên</h3><div class="list">
+      <a class="item" href="/campaigns.html" style="text-decoration:none;color:inherit"><div class="mid"><b>Chiến dịch</b><span>Sản phẩm, chính sách, tài liệu từng chiến dịch</span></div></a>
+      <div class="item" data-act="rates"><div class="mid"><b>Bảng hoa hồng theo sản phẩm</b><span>% hoa hồng từng dòng sản phẩm</span></div></div>
+      <a class="item" href="/resources.html" style="text-decoration:none;color:inherit"><div class="mid"><b>Tài nguyên nội dung</b><span>Hình ảnh, bài viết, tài liệu bán hàng</span></div></a>
+      <a class="item" href="/announcements.html" style="text-decoration:none;color:inherit"><div class="mid"><b>Thông báo từ Galaxy Education</b></div></a></div></div>
     <div class="card"><h3>Kịch bản tư vấn</h3>${scripts || empty('Chưa có kịch bản')}</div>
     <div class="card"><div class="list"><div class="item" data-act="goal"><div class="mid"><b>Mục tiêu hoa hồng tháng</b><span>${vnd(S.today.goal.target)}</span></div></div><div class="item" data-act="pw"><div class="mid"><b>Đổi mật khẩu</b></div></div><div class="item" data-act="logout"><div class="mid"><b style="color:var(--bad)">Đăng xuất</b></div></div></div></div>`;
 }
@@ -263,6 +268,14 @@ async function notifSheet() {
   sheet(`<h2>Thông báo<button class="x" data-act="close">✕</button></h2>${list.length ? list.map((n) => `<div class="nt ${n.read ? '' : 'unread'}"><b>${esc(n.title)}</b>${esc(n.body)}<span>${fmt(n.created_at)}</span></div>`).join('') : empty('Chưa có thông báo')}`);
   if (list.some((n) => !n.read)) { try { await api('/notifications/read', { method: 'POST', body: {} }); S.today.notifications.unread = 0; shell(); } catch { /* offline */ } }
 }
+async function rates() {
+  try { S.catalog = S.catalog || await load('catalog', '/catalog'); } catch (e) { return toast(e.message); }
+  const groups = {}; S.catalog.lines.forEach((l) => (groups[l.group] = groups[l.group] || []).push(l));
+  const names = { funix: 'FUNiX', hocmai: 'HOCMAI', icanconnect: 'ICANCONNECT' };
+  sheet(`<h2>Bảng hoa hồng${S.catalog.period ? ' · kỳ ' + esc(S.catalog.period) : ''}<button class="x" data-act="close">✕</button></h2>
+    <p style="margin:0;font-size:12px;color:var(--mut)">Hoa hồng = giá trị đơn × % của dòng sản phẩm. Số liệu tạm tính, đối soát cuối kỳ.</p>
+    ${Object.entries(groups).map(([g, ls]) => `<div class="card" style="background:#f8fafc"><h3>${esc(names[g] || g)}</h3><div class="list">${ls.map((l) => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(l.name)}</b></div><div class="end">${l.rate == null ? pill('n/a', 'p-mut') : pill(l.rate + '%', 'p-ok')}</div></div>`).join('')}</div></div>`).join('')}`);
+}
 async function share(text) {
   try { if (navigator.share) return await navigator.share({ title: 'Galaxy Education', text: 'Đăng ký / tìm hiểu cùng Galaxy Education', url: text }); } catch { return; }
   copy(text);
@@ -276,7 +289,7 @@ const acts = {
   contacts: () => acts.tab({ dataset: { tab: 'contacts' } }),
   ofilter: (el) => { S.orderFilter = el.dataset.k; view(); },
   order: async (el) => { if (!S.orders) { try { S.orders = await load('orders_', '/orders?size=100'); } catch (e) { return toast(e.message); } } orderSheet(el.dataset.id); },
-  newOrder, addContact, goal: goalSheet, pw: () => pwSheet(false), notifs: notifSheet, close: closeSheet,
+  rates, newOrder, addContact, goal: goalSheet, pw: () => pwSheet(false), notifs: notifSheet, close: closeSheet,
   teamtab: (el) => { S.teamTab = el.dataset.k; view(); },
   qrtab: (el) => { S.qrTab = el.dataset.k; view(); },
   copyText: (el) => copy(el.dataset.text), share: (el) => share(el.dataset.text),
@@ -295,9 +308,10 @@ document.addEventListener('change', async (e) => {
 
 /* ---------- Boot ---------- */
 async function boot(forcePw) {
-  const h = location.hash.slice(1); if (V[h]) S.tab = h;
+  const h = location.hash.slice(1);
+  if (h === 'rank') { S.tab = 'team'; S.teamTab = 'rank'; } else if (V[h]) S.tab = h;
   try { S.today = await load('today', '/today'); } catch (e) { if (e.status === 401) return showLogin(); if (!cget('today')) return showLogin('Không kết nối được máy chủ'); }
-  shell(); if (forcePw || S.today.me.must_change_password) pwSheet(true);
+  shell(); if (forcePw || S.today.me.must_change_password) pwSheet(true); else if (h === 'rates') rates();
   flush();
 }
 window.addEventListener('online', async () => { await flush(); refresh(); });
