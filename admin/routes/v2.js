@@ -152,7 +152,7 @@ api.put('/settings', can('all'), wrap((req) => { store.write('settings', { ...st
 
 
 /* Cổng Đại sứ: cấu hình hiển thị, Galaxy Elite Awards, tài khoản ICAN Learning */
-api.get('/portal', can('content'), wrap(() => ({ config: portal.portalConfig(), awards: portal.awards(), award_types: portal.AWARD_TYPES, ican_products: portal.ICAN_PRODUCTS })));
+api.get('/portal', can('content'), wrap(() => ({ config: portal.portalConfig(), awards: portal.awards(), award_types: portal.AWARD_TYPES, ican_products: portal.ICAN_PRODUCTS, sales_products: portal.SALES_PRODUCTS, groups: cfg.PRODUCT_GROUPS })));
 api.put('/portal', can('content'), wrap((req) => portal.savePortal(req.body)));
 api.post('/elite-awards', can('content'), wrap((req, res) => { res.status(201); return portal.createAward(req.body); }));
 api.put('/elite-awards/:id', can('content'), wrap((req) => portal.updateAward(req.params.id, req.body)));

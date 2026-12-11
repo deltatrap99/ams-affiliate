@@ -14,7 +14,7 @@ const brandMark = (g, cls = '', label = '') => (BRAND_IMG.includes(g) ? `<img cl
 const avtHtml = (me, cls = '') => `<div class="avt ${cls}">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : esc(initials(me.name))}</div>`;
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
-const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', teamTab: 'team', orderBrand: '', cTab: 'cust', prospects: null, scope: 'me', camp: null, campBrand: '', eliteTab: 'quarter', res: null, resSection: 'admissions', resCat: '', resQ: '', noticeFilter: '', notices: null, rankTab: 'sales', rankMonth: '', icPage: 1, icSize: 5, icF: { name: '', email: '', phone: '', username: '' }, icOpen: true };
+const S = { tab: 'today', today: null, stale: false, orders: null, orderFilter: '', team: null, contacts: null, catalog: null, lib: null, notifs: null, qrTab: 'sell', sellKey: '', teamTab: 'team', orderBrand: '', cTab: 'cust', prospects: null, scope: 'me', camp: null, campBrand: '', eliteTab: 'quarter', res: null, resSection: 'admissions', resCat: '', resQ: '', noticeFilter: '', notices: null, rankTab: 'sales', rankMonth: '', icPage: 1, icSize: 5, icF: { name: '', email: '', phone: '', username: '' }, icOpen: true };
 const TABS = [['today', 'Hôm nay', 'home'], ['orders', 'Đơn hàng', 'bag'], ['team', 'Đội nhóm', 'users'], ['contacts', 'Contact', 'contact'], ['me', 'Tôi', 'user']];
 const LVN = { 0: 'Lead', 1: 'Connected', 2: 'Contacted', 3: 'Confirmed', 4: 'Registered', 5: 'Consideration', 6: 'Pre-active', 7: 'Active', 8: 'Team Builder', 9: 'Promoted' };
 const STATUS = { new: ['New', 'p-info'], core: ['Core', 'p-ok'], at_risk: ['At-risk', 'p-warn'], inactive: ['Inactive', 'p-bad'], churned: ['Churned', 'p-mut'] };
@@ -398,7 +398,14 @@ function addContact() {
 async function vMe() {
   const me = S.today.me;
   if (!S.lib) { try { S.lib = await load('library', '/library'); } catch { S.lib = { scripts: [], slides: [] }; } }
-  const link = S.qrTab === 'sell' ? me.affiliate_link : me.recruit_link;
+  const sl = S.today.sales_links || { general: me.affiliate_link, items: [] };
+  if (S.sellKey !== 'general' && !sl.items.some((i) => i.key === S.sellKey)) S.sellKey = sl.items.length ? sl.items[0].key : 'general';
+  const cur = sl.items.find((i) => i.key === S.sellKey);
+  const link = S.qrTab === 'sell' ? (cur ? cur.url : sl.general) : me.recruit_link;
+  const qrQ = S.qrTab === 'sell' ? `t=sell&p=${encodeURIComponent(cur ? cur.key : '')}` : 't=recruit';
+  const chips = sl.items.length ? `<div class="pchips"><button class="${S.sellKey === 'general' ? 'on' : ''}" data-act="sellkey" data-k="general">Link chung</button>${sl.items.map((i) => `<button class="${S.sellKey === i.key ? 'on' : ''}" data-act="sellkey" data-k="${esc(i.key)}">${esc(i.name)}</button>`).join('')}</div>` : '';
+  const sellTitle = S.qrTab === 'sell' ? `<div class="sel-p">${cur ? `${brandMark(cur.group, 'sm', cur.brand)}<b>${esc(cur.name)}</b><span>${esc(cur.brand)}</span>` : '<b>Link chung</b>'}</div>` : '';
+  const allLinks = S.qrTab === 'sell' && sl.items.length ? `<div class="alllinks"><h4>Tất cả link bán hàng</h4>${sl.items.map((i) => `<div class="lrow"><div class="ln">${brandMark(i.group, 'xs', i.brand)}<div><b>${esc(i.name)}</b><span>${esc(i.url)}</span></div></div><button class="btn sm ghost" data-act="copyText" data-text="${esc(i.url)}" title="Sao chép link ${esc(i.name)}">${ico('copy')}</button></div>`).join('')}</div>` : '';
   const scripts = (S.lib.scripts || []).map((s) => `<div class="script"><b>${esc(s.title)}</b><p>${esc(s.body)}</p><button class="btn sm ghost" data-act="copyText" data-text="${esc(s.body)}">${ico('copy')}Sao chép</button></div>`).join('');
   const li = (k, t, sub, icon) => `<div class="item" data-act="go" data-k="${k}"><div class="av">${ico(icon)}</div><div class="mid"><b>${t}</b><span>${sub}</span></div></div>`;
   const ican = !S.today.portal || S.today.portal.ican;
@@ -407,8 +414,8 @@ async function vMe() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">${stPill(me.status_layer)}${pill(me.province || 'Chưa có tỉnh thành', 'p-mut')}</div>
         <button class="btn ghost block" data-act="editProfile">${ico('edit')}Chỉnh sửa hồ sơ và ảnh đại diện</button></div>
       <div class="card"><h3>Mã QR và link của tôi</h3><div class="seg full"><button class="${S.qrTab === 'sell' ? 'on' : ''}" data-act="qrtab" data-k="sell">Bán hàng</button><button class="${S.qrTab === 'recruit' ? 'on' : ''}" data-act="qrtab" data-k="recruit">Tuyển dụng</button></div>
-        <div class="qr"><img alt="Mã QR" src="/api/agent/qr.svg?t=${S.qrTab === 'sell' ? 'sell' : 'recruit'}&v=${esc(me.code)}"><div class="linkbox"><input readonly value="${esc(link)}" onclick="this.select()"></div>
-        <div class="two" style="width:100%"><button class="btn ghost" data-act="copyText" data-text="${esc(link)}">${ico('copy')}Sao chép</button><button class="btn" data-act="share" data-text="${esc(link)}">${ico('share')}Chia sẻ</button></div></div></div>
+        ${S.qrTab === 'sell' ? chips : ''}<div class="qr">${sellTitle}<img class="qrimg" alt="Mã QR" src="/api/agent/qr.svg?${qrQ}&v=${esc(me.code)}"><div class="linkbox"><input readonly value="${esc(link)}" onclick="this.select()"></div>
+        <div class="two" style="width:100%"><button class="btn ghost" data-act="copyText" data-text="${esc(link)}">${ico('copy')}Sao chép</button><button class="btn" data-act="share" data-text="${esc(link)}">${ico('share')}Chia sẻ</button></div></div>${allLinks}</div>
       <div class="card"><div class="list"><div class="item" data-act="goal"><div class="av">${ico('chart')}</div><div class="mid"><b>Mục tiêu hoa hồng tháng</b><span>${vnd(S.today.goal.target)}</span></div></div><div class="item" data-act="pw"><div class="av">${ico('user')}</div><div class="mid"><b>Đổi mật khẩu</b></div></div><div class="item" data-act="logout"><div class="av" style="background:var(--bad5);color:var(--bad)">${ico('logout')}</div><div class="mid"><b style="color:var(--bad)">Đăng xuất</b></div></div></div></div></div>
     <div class="col"><div class="card"><h3>Chiến dịch và tài nguyên</h3><div class="list">${li('campaigns', 'Chiến dịch', 'Theo thương hiệu, School Summit, Galaxy Elite Awards', 'megaphone')}${li('rates', 'Bảng hoa hồng', 'Tỉ lệ hoa hồng từng sản phẩm theo tháng', 'percent')}${li('resources', 'Tài nguyên nội dung', 'Nội dung tuyển sinh và tuyển dụng', 'book')}${li('notices', 'Thông báo từ Galaxy Education', 'Tin mới và thay đổi chính sách', 'bell')}</div></div>
       ${ican ? `<div class="card"><h3>ICAN Learning Platform</h3><div class="list">${li('icnew', 'Tạo mới tài khoản ICAN Learning', 'Đăng ký tài khoản học cho học viên', 'userplus')}${li('icaccounts', 'Kho tài khoản ICAN Learning', 'Danh sách tài khoản bạn đã tạo', 'folder')}${li('icstudy', 'Thông tin học tập', 'Tra cứu tiến độ học của học viên', 'study')}</div></div>` : ''}
@@ -692,6 +699,7 @@ const acts = {
   shareContent: (el) => shareText(contentText(el.dataset.id)),
   teamtab: (el) => { S.teamTab = el.dataset.k; shell(); },
   qrtab: (el) => { S.qrTab = el.dataset.k; view(); },
+  sellkey: (el) => { S.sellKey = el.dataset.k; view(); },
   copyText: (el) => copy(el.dataset.text), share: (el) => share(el.dataset.text),
   invite: () => share(S.today.me.recruit_link),
   logout: async () => { try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } wipe(); S.catalog = S.lib = S.orders = S.team = S.contacts = S.camp = S.res = S.notices = null; S.campBrand = ''; showLogin(); },

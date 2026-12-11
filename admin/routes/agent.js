@@ -72,7 +72,7 @@ router.post('/auth/change-password', wrap((req) => {
   return { ok: true };
 }));
 
-router.get('/today', wrap((req) => { const t = d.agentToday(req.agent.id); t.me.recruit_link = recruitLink(req, req.agent); t.me.avatar_url = portal.avatarUrl(req.agent); t.portal = { ican: portal.portalConfig().ican_learning.visible }; return t; }));
+router.get('/today', wrap((req) => { const t = d.agentToday(req.agent.id); t.me.recruit_link = recruitLink(req, req.agent); t.me.avatar_url = portal.avatarUrl(req.agent); t.portal = { ican: portal.portalConfig().ican_learning.visible }; t.sales_links = portal.salesLinks(req.agent); return t; }));
 router.put('/goal', wrap((req) => {
   const g = Math.round(Number(req.body && req.body.target));
   if (!(g >= 100000 && g <= 10000000000)) throw err(400, 'Mục tiêu không hợp lệ (tối thiểu 100.000đ)');
@@ -159,7 +159,7 @@ router.get('/library', wrap(() => store.read('library')));
 router.get('/qr.svg', async (req, res) => {
   try {
     const a = req.agent;
-    const target = req.query.t === 'recruit' ? recruitLink(req, a) : a.affiliate_link;
+    const target = req.query.t === 'recruit' ? recruitLink(req, a) : portal.salesLinkOf(a, String(req.query.p || ''));
     const svg = await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } });
     res.setHeader('Content-Type', 'image/svg+xml'); res.setHeader('Cache-Control', 'private, no-store'); res.send(svg);
   } catch (e) { res.status(500).json({ error: 'Không tạo được QR' }); }
