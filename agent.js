@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const vnd = (n) => Math.round(n || 0).toLocaleString('vi-VN') + 'đ';
 const ico = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
@@ -58,7 +59,7 @@ function sheet(html, { lock = false, wide = false, pop = false } = {}) {
 const closeSheet = () => { const s = $('#scrim'); if (s) s.remove(); S.sheetKind = ''; };
 const pill = (t, c) => `<span class="pill ${c}">${esc(t)}</span>`;
 const stPill = (k) => (STATUS[k] ? pill(STATUS[k][0], STATUS[k][1]) : '');
-const empty = (t) => `<div class="empty">${esc(t)}</div>`;
+const empty = (t, icon = 'info') => `<div class="empty"><i>${ico(icon)}</i><p>${esc(t)}</p></div>`;
 // Quy tắc hiển thị của Mark: dòng 1 là Mã Đại sứ, dòng 2 là Cấp bậc; không dùng dấu chấm giữa các từ.
 const idLines = (me) => `<span>Mã Đại sứ: ${esc(me.code)}</span><span>Cấp bậc: L${me.level} ${esc(me.level_name || LVN[me.level] || '')}</span>`;
 const kpi = (label, value, sub, icon, tone = '') => `<div class="kpi"><div class="l"><i class="${tone}">${ico(icon)}</i>${esc(label)}</div><div class="v">${value}</div><div class="s">${sub || '&nbsp;'}</div></div>`;
@@ -88,7 +89,7 @@ function showLogin(msg) {
 
 /* ---------- Khung ứng dụng ---------- */
 const TITLES = {
-  today: () => ['Tổng quan', `${hello()}, ${firstName(S.today.me.name)}`],
+  today: () => ['Tổng quan', 'Kết quả kinh doanh và việc cần làm của bạn'],
   orders: () => ['Đơn hàng', 'Theo dõi đơn của bạn và hoàn thiện cọc'],
   team: () => S.teamTab === 'rank' ? ['Xếp hạng', 'Bảng xếp hạng đại sứ theo tháng'] : ['Đội nhóm', 'Thành viên trực tiếp và doanh thu của đội'],
   contacts: () => ['Contact', 'Khách hàng tiềm năng và contact tuyển dụng'],
@@ -102,78 +103,123 @@ const TITLES = {
   icstudy: () => ['Thông tin học tập ICAN Learning', 'Tra cứu thông tin học tập của học viên'],
 };
 const IC_NAV = [['icnew', 'Tạo mới tài khoản', 'userplus'], ['icaccounts', 'Kho tài khoản', 'folder'], ['icstudy', 'Thông tin học tập', 'study']];
-function shell() {
+const uiGet = () => { try { return JSON.parse(localStorage.getItem('ams_ui')) || {}; } catch { return {}; } };
+const uiSet = (o) => { try { localStorage.setItem('ams_ui', JSON.stringify({ ...uiGet(), ...o })); } catch { /* quota */ } };
+const navGroups = (ican) => [
+  { id: 'work', label: 'Làm việc', items: [['today', 'Tổng quan', 'home'], ['orders', 'Đơn hàng', 'bag', 'deposits'], ['team', 'Đội nhóm', 'users'], ['rank', 'Xếp hạng', 'trophy'], ['contacts', 'Contact', 'contact']] },
+  ...(ican ? [{ id: 'ican', label: 'ICAN Learning Platform', items: IC_NAV }] : []),
+  { id: 'res', label: 'Tài nguyên', items: [['campaigns', 'Chiến dịch', 'megaphone'], ['resources', 'Tài nguyên nội dung', 'book'], ['rates', 'Bảng hoa hồng', 'percent'], ['notices', 'Thông báo từ Galaxy', 'bell', 'notif']] },
+  { id: 'acc', label: 'Tài khoản', items: [['me', 'Hồ sơ và mã QR', 'user']] },
+];
+const isActive = (k) => (k === 'rank' ? S.tab === 'team' && S.teamTab === 'rank' : k === 'team' ? S.tab === 'team' && S.teamTab !== 'rank' : S.tab === k);
+const viewKey = () => S.tab + (S.tab === 'team' ? ':' + S.teamTab : '');
+
+/* Khung được dựng một lần, các lần sau chỉ cập nhật phần thay đổi để thanh bên không bị nháy khi chuyển trang. */
+function buildShell(ican) {
+  const closed = uiGet().closed || {};
+  const grp = (g) => `<div class="ng ${closed[g.id] ? 'closed' : ''}" data-g="${g.id}"><button class="grp" data-act="grp" data-g="${g.id}" aria-expanded="${closed[g.id] ? 'false' : 'true'}"><span>${esc(g.label)}</span>${ico('chevd')}</button>
+      <div class="gi"><div class="gin">${g.items.map(([k, l, i, bd]) => `<button class="nv" data-act="go" data-k="${k}" data-nav="${k}" title="${esc(l)}"><span class="ni">${ico(i)}</span><span class="nl">${esc(l)}</span>${bd ? `<span class="bg" data-badge="${bd}" hidden></span>` : ''}</button>`).join('')}</div></div></div>`;
+  root.dataset.ican = ican ? '1' : '0';
+  root.innerHTML = `<div class="shell ${uiGet().rail ? 'rail' : ''}">
+    <aside class="side"><div class="brand"><div class="bw"><img src="/ge-wordmark.png" alt="Galaxy Online Education"><small>Cổng Đại sứ</small></div><button class="rail-btn" data-act="rail" aria-label="Thu gọn hoặc mở rộng menu" title="Thu gọn hoặc mở rộng menu">${ico('panel')}</button></div>
+      <nav aria-label="Menu chính">${navGroups(ican).map(grp).join('')}</nav>
+      <div class="me"><div class="who" data-me="who"></div><div class="mrow"><span data-me="pill"></span><button class="out" data-act="logout" title="Đăng xuất">${ico('logout')}<span>Đăng xuất</span></button></div></div></aside>
+    <div class="main">
+      <div class="mbrand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"></div>
+      <header class="mhead"><div class="who" data-me="who"></div><span data-bell></span></header>
+      <div class="topbar"><div class="tt"><h1 id="tb-title"></h1><p id="tb-sub"></p></div><div class="act"><button class="btn" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button><span data-bell></span></div></div>
+      <div id="banners"></div>
+      <div class="subhead only-m hide" id="subhead"><button data-act="go" data-k="me" aria-label="Quay lại">${ico('back')}</button><div><b id="sh-title"></b></div></div>
+      <div class="content" id="view"></div></div></div>
+    <button class="fab" id="fab" data-act="newOrder" aria-label="Tạo đơn nhanh">${ico('plus')}Tạo đơn</button>
+    <nav class="tabs" aria-label="Điều hướng"><div class="in">${TABS.map(([k, l, i]) => `<button data-act="go" data-k="${k}" data-tab="${k}">${ico(i)}${l}${k === 'orders' ? '<span class="badge" data-badge="deposits" hidden></span>' : ''}</button>`).join('')}</div></nav>`;
+}
+function patch() {
   const t = S.today, me = t.me, pend = outbox().length;
   const [title, subt] = TITLES[S.tab]();
   const sub = SUBPAGES.includes(S.tab);
-  const ican = !t.portal || t.portal.ican;
-  const active = (k) => (k === 'rank' ? S.tab === 'team' && S.teamTab === 'rank' : k === 'team' ? S.tab === 'team' && S.teamTab !== 'rank' : S.tab === k);
-  const nav = (k, label, icon, extra = '') => `<button data-act="go" data-k="${k}" class="${active(k) ? 'on' : ''}">${ico(icon)}${label}${extra}</button>`;
-  const bell = `<button class="icon-btn" data-act="notifs" aria-label="Thông báo">${ico('bell')}${t.notifications.unread ? `<span class="dot">${t.notifications.unread}</span>` : ''}</button>`;
+  const dep = t.actions.deposits_due.length, unread = t.notifications.unread;
+  $$('[data-nav]').forEach((b) => { const on = isActive(b.dataset.nav); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const tabOn = (k) => (k === 'me' ? S.tab === 'me' || sub : S.tab === k);
-  root.innerHTML = `<div class="shell">
-    <aside class="side"><div class="brand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"><small>Cổng Đại sứ</small></div>
-      <nav><div class="grp">Làm việc</div>${nav('today', 'Tổng quan', 'home')}${nav('orders', 'Đơn hàng', 'bag', t.actions.deposits_due.length ? `<span class="bg">${t.actions.deposits_due.length}</span>` : '')}${nav('team', 'Đội nhóm', 'users')}${nav('rank', 'Xếp hạng', 'trophy')}${nav('contacts', 'Contact', 'contact')}
-        ${ican ? `<div class="grp">ICAN Learning Platform</div>${IC_NAV.map(([k, l, i]) => nav(k, l, i)).join('')}` : ''}
-        <div class="grp">Tài nguyên</div>${nav('campaigns', 'Chiến dịch', 'megaphone')}${nav('resources', 'Tài nguyên nội dung', 'book')}${nav('rates', 'Bảng hoa hồng', 'percent')}${nav('notices', 'Thông báo từ Galaxy', 'bell', t.notifications.unread ? `<span class="bg">${t.notifications.unread}</span>` : '')}
-        <div class="grp">Tài khoản</div>${nav('me', 'Hồ sơ và mã QR', 'user')}</nav>
-      <div class="me"><div class="who">${avtHtml(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div><div>${stPill(me.status_layer)}</div><button class="out" data-act="logout">${ico('logout')}Đăng xuất</button></div></aside>
-    <div class="main">
-      <div class="mbrand"><img src="/ge-wordmark.png" alt="Galaxy Online Education"></div>
-      <header class="mhead"><div class="who">${avtHtml(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div></div>${bell}</header>
-      <div class="topbar"><div><h1>${esc(title)}</h1><p>${esc(subt)}</p></div><div class="act"><button class="btn" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button>${bell}</div></div>
-      ${S.stale ? '<div class="banner off">Đang xem dữ liệu đã lưu vì không có mạng</div>' : ''}${pend ? `<div class="banner pend">${pend} đơn đang chờ đồng bộ khi có mạng</div>` : ''}
-      ${sub ? `<div class="subhead only-m"><button data-act="go" data-k="me" aria-label="Quay lại">${ico('back')}</button><div><b>${esc(title)}</b></div></div>` : ''}
-      <div class="content" id="view"></div></div></div>
-    <button class="fab ${S.tab === 'me' || sub ? 'hide' : ''}" data-act="newOrder" aria-label="Tạo đơn nhanh">${ico('plus')}Tạo đơn</button>
-    <nav class="tabs"><div class="in">${TABS.map(([k, l, i]) => `<button data-act="go" data-k="${k}" class="${tabOn(k) ? 'on' : ''}">${ico(i)}${l}${k === 'orders' && t.actions.deposits_due.length ? `<span class="badge">${t.actions.deposits_due.length}</span>` : ''}</button>`).join('')}</div></nav>`;
-  view();
+  $$('[data-tab]').forEach((b) => b.classList.toggle('on', tabOn(b.dataset.tab)));
+  $$('[data-badge]').forEach((b) => { const n = b.dataset.badge === 'deposits' ? dep : unread; b.textContent = n || ''; b.hidden = !n; });
+  const who = `${avtHtml(me)}<div class="t"><b>${esc(me.name)}</b>${idLines(me)}</div>`;
+  $$('[data-me=who]').forEach((el) => { if (el.dataset.k !== who) { el.innerHTML = who; el.dataset.k = who; } });
+  $$('[data-me=pill]').forEach((el) => { el.innerHTML = stPill(me.status_layer); });
+  const bell = `<button class="icon-btn" data-act="notifs" aria-label="Thông báo">${ico('bell')}${unread ? `<span class="dot">${unread}</span>` : ''}</button>`;
+  $$('[data-bell]').forEach((el) => { el.innerHTML = bell; });
+  const h1 = $('#tb-title'); if (h1.textContent !== title) { h1.textContent = title; const tt = $('.topbar .tt'); tt.classList.remove('swap'); void tt.offsetWidth; tt.classList.add('swap'); }
+  $('#tb-sub').textContent = subt;
+  $('#banners').innerHTML = (S.stale ? '<div class="banner off">Đang xem dữ liệu đã lưu vì không có mạng</div>' : '') + (pend ? `<div class="banner pend">${pend} đơn đang chờ đồng bộ khi có mạng</div>` : '');
+  $('#subhead').classList.toggle('hide', !sub); $('#sh-title').textContent = title;
+  $('#fab').classList.toggle('hide', S.tab === 'me' || S.tab === 'today' || sub);
+}
+function shell() {
+  const ican = !S.today.portal || S.today.portal.ican;
+  if (!$('.shell') || root.dataset.ican !== (ican ? '1' : '0')) buildShell(ican);
+  patch(); view();
 }
 const V = { today: vToday, orders: vOrders, team: vTeam, contacts: vContacts, me: vMe, campaigns: vCampaigns, resources: vResources, notices: vNotices, rates: vRates, icnew: vIcNew, icaccounts: vIcAccounts, icstudy: vIcStudy };
+const skeleton = () => '<div class="sk"><div class="sk-row"><i></i><i></i><i></i><i></i></div><div class="sk-card"><i class="w40"></i><i></i><i></i><i class="w70"></i></div></div>';
+let vTok = 0, lastKey = null;
 async function view() {
   const el = $('#view'); if (!el) return;
-  try { el.innerHTML = await V[S.tab](); if (S.tab === 'icnew') bindIcNew(); } catch (e) { if (e.status !== 401) el.innerHTML = `<div class="card">${empty(e.message)}</div>`; }
+  const tok = ++vTok, key = viewKey(), switched = key !== lastKey; lastKey = key;
+  let r; try { r = V[S.tab](); } catch (e) { r = Promise.reject(e); }
+  const pending = r && typeof r.then === 'function';
+  if (pending) { if (switched) el.innerHTML = skeleton(); else el.classList.add('busy'); }
+  try {
+    const html = await r; if (tok !== vTok) return;
+    el.classList.remove('busy'); el.innerHTML = html; if (S.tab === 'icnew') bindIcNew();
+  } catch (e) { if (tok !== vTok) return; el.classList.remove('busy'); if (e.status !== 401) el.innerHTML = `<div class="card">${empty(e.message, 'info')}</div>`; }
+  if (switched) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
 }
 
 /* ---------- Tổng quan ---------- */
+const ring = (pct, cls) => `<svg class="ring ${cls || ''}" viewBox="0 0 36 36" aria-hidden="true"><circle class="rb" cx="18" cy="18" r="15.9155"/>${pct > 0 ? `<circle class="rf" cx="18" cy="18" r="15.9155" style="--p:${Math.min(100, pct)}"/>` : ''}</svg>`;
 function vToday() {
   const t = S.today, m = t.month, g = t.goal, a = t.actions, rp = t.reports, net = rp.network, pr = rp.prospects[S.scope];
-  const delta = m.change_pct == null ? '' : `<span class="delta ${m.change_pct >= 0 ? 'up' : 'dn'}">${m.change_pct >= 0 ? '+' : '-'}${Math.abs(m.change_pct)}%</span> so với tháng trước`;
+  const perM = `tháng ${rp.month.slice(5)}/${rp.month.slice(0, 4)}`;
+  const date = new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const delta = m.change_pct == null ? '' : `<span class="hchip ${m.change_pct >= 0 ? 'up' : 'dn'}">${m.change_pct >= 0 ? '+' : '-'}${Math.abs(m.change_pct)}% so với tháng trước</span>`;
   const due = a.deposits_due.map((o) => `<div class="item" data-act="order" data-id="${esc(o.id)}"><div class="av">${ico('wallet')}</div><div class="mid"><b>${esc(o.customer)}</b><span>${esc(o.product)}</span><span>Còn lại ${vnd(o.remaining)}</span></div><div class="end">${o.hours_left != null && o.hours_left <= 24 ? pill(o.hours_left <= 0 ? 'Quá hạn' : 'Còn ' + o.hours_left + ' giờ', 'p-bad') : pill('Hạn ' + fday(o.due_at), 'p-warn')}</div></div>`).join('');
   const leads = a.leads.map((c) => `<div class="item" data-act="go" data-k="contacts"><div class="av">${esc(initials(c.name))}</div><div class="mid"><b>${esc(c.name)}</b><span>${c.age_days} ngày kể từ khi nhận, giai đoạn L${c.level}</span>${c.stale ? '<span style="color:var(--warn)">Cần liên hệ lại</span>' : ''}</div><div class="end">${pill('Còn ' + c.days_left + ' ngày', c.days_left <= 7 ? 'p-bad' : 'p-info')}</div></div>`).join('');
+  const taskN = a.deposits_due.length + (a.leads_total || a.leads.length);
   const mx = Math.max(1, ...t.trend.map((x) => x.commission));
-  const chart = `<div class="chart">${t.trend.map((x, i) => `<div class="c ${i === t.trend.length - 1 ? 'now' : ''}" title="${esc(x.key)}: ${vnd(x.commission)}"><em>${x.commission ? short(x.commission) : ''}</em><div class="b" style="height:${Math.max(3, (x.commission / mx) * 100 * 0.78)}%"></div><span>T${esc(x.key.slice(5))}</span></div>`).join('')}</div>`;
+  const chart = `<div class="chart" style="--n:${t.trend.length}">${t.trend.map((x, i) => `<div class="c ${i === t.trend.length - 1 ? 'now' : ''}" style="--i:${i}" tabindex="0" data-tip="Tháng ${esc(x.key.slice(5))}: ${vnd(x.commission)}"><div class="ba"><em>${x.commission ? short(x.commission) : ''}</em><div class="b" style="height:${Math.max(2, (x.commission / mx) * 100 * 0.82)}%"></div></div><span>T${esc(x.key.slice(5))}</span></div>`).join('')}</div>`;
   const totalRev = net.personal_revenue + net.team_revenue; const pPct = totalRev ? Math.round((net.personal_revenue / totalRev) * 100) : 0;
   const rows = pr.rows.map((r, i, arr) => `<tr><td>${i === 0 || arr[i - 1].brand !== r.brand ? `<b>${esc(r.brand)}</b>` : ''}</td><td>${esc(r.family)}</td><td class="r">${r.l0}</td><td class="r">${r.l5}</td></tr>`).join('');
-  const perM = `tháng ${rp.month.slice(5)}/${rp.month.slice(0, 4)}`;
-  return `<div class="kpis">
-    ${kpi('Hoa hồng tạm tính', vnd(m.commission), delta, 'cash', 'g')}
+  const goalLine = g.remaining ? `Còn thiếu ${vnd(g.remaining)}` : 'Đã đạt mục tiêu';
+  return `<section class="hero">
+    <div class="hero-l"><span class="hdate">${esc(date)}</span><h2>${hello()}, ${esc(firstName(t.me.name))}</h2>
+      <p class="hl">Hoa hồng tạm tính ${perM}</p><div class="hbig">${vnd(m.commission)}</div>
+      <div class="hmeta">${delta}${m.pending_commission ? `<span>Chờ hoàn cọc ${vnd(m.pending_commission)}</span>` : ''}</div>
+      <div class="hact"><button class="btn hw" data-act="newOrder">${ico('plus')}Tạo đơn nhanh</button><button class="btn hg" data-act="invite">${ico('share')}Chia sẻ link</button><button class="btn hg" data-act="addContact">${ico('userplus')}Thêm contact</button></div></div>
+    <div class="hero-r"><div class="ringbox">${ring(g.pct)}<div class="rc"><b>${g.pct}%</b><span>mục tiêu</span></div></div>
+      <div class="gt"><b>${vnd(g.achieved)}</b><span>trên ${vnd(g.target)}</span><span class="gl">${goalLine}</span><button class="btn sm hg" data-act="goal">Đổi mục tiêu</button></div></div>
+  </section>
+  <h3 class="sech">Kết quả ${perM}</h3>
+  <div class="kpis">
     ${kpi('Doanh số cá nhân', vnd(net.personal_revenue), `${m.orders} đơn đã thanh toán`, 'chart')}
     ${kpi('Doanh số đội ngũ', vnd(net.team_revenue), `${net.total} đại sứ trong đội ngũ`, 'users', 'v')}
-    ${kpi('Chờ hoàn cọc', vnd(m.pending_commission), `${m.pending_orders} đơn hoa hồng dự kiến`, 'wallet', 'o')}</div>
-  <div class="kpis">
-    ${kpi('Khách hàng tiềm năng L0', String(pr.l0), `Đăng ký qua landing page và testsite, ${perM}`, 'target', '')}
-    ${kpi('Hoàn thành học thử L5', String(pr.l5), pr.cr == null ? 'Chưa có dữ liệu L0' : `${pr.cr}% so với L0, ${perM}`, 'check', 'g')}
-    ${kpi('Đại sứ mới mở mã', String(net.new_this_month), `Trong đội ngũ, ${perM}`, 'user', 'v')}
-    ${kpi('Đại sứ đang hoạt động', `${net.active}<small style="font-size:15px;color:var(--mut);font-weight:600"> / ${net.total}</small>`, `${net.active_rate}% có đơn trong 30 ngày`, 'users', 'o')}</div>
+    ${kpi('Chờ hoàn cọc', vnd(m.pending_commission), `${m.pending_orders} đơn hoa hồng dự kiến`, 'wallet', 'o')}
+    ${kpi('Đại sứ đang hoạt động', `${net.active}<small style="font-size:15px;color:var(--mut);font-weight:600"> / ${net.total}</small>`, `${net.active_rate}% có đơn trong 30 ngày`, 'users', 'g')}</div>
   <div class="cols two-one">
     <div class="col">
-      <div class="card" style="order:6"><h3>Hoa hồng 6 tháng gần nhất<small>Tạm tính</small></h3>${chart}</div>
+      <div class="card" style="order:3"><h3>Hoa hồng 6 tháng gần nhất<small>Tạm tính</small></h3>${chart}</div>
       <div class="card" style="order:4"><h3>Khách hàng tiềm năng theo sản phẩm
         <div class="seg sm"><button class="${S.scope === 'me' ? 'on' : ''}" data-act="scope" data-k="me">Cá nhân</button><button class="${S.scope === 'team' ? 'on' : ''}" data-act="scope" data-k="team">Cả đội</button></div></h3>
+        <div class="funnel"><div><span>L0 Đăng ký</span><b>${pr.l0}</b></div><div class="fa">${ico('chev')}</div><div><span>L5 Hoàn thành học thử</span><b>${pr.l5}</b></div><div class="fcr"><b>${pr.cr == null ? '-' : pr.cr + '%'}</b><span>Chuyển đổi, ${perM}</span></div></div>
         <div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Thương hiệu</th><th>Sản phẩm</th><th class="r">L0</th><th class="r">L5</th></tr></thead><tbody>${rows}
         <tr class="sum"><td></td><td><b>Tổng</b></td><td class="r"><b>${pr.l0}</b></td><td class="r"><b>${pr.l5}</b></td></tr></tbody></table></div><p class="mut" style="margin:10px 0 0;font-size:12px">L0: đăng ký qua landing page hoặc testsite. L5: hoàn thành học thử hoặc đánh giá năng lực.</p></div>
-      <div class="card" style="order:3"><h3>Việc cần làm hôm nay</h3>${due || leads ? `<div class="list">${due}${leads}</div>` : empty('Không có việc gấp. Hãy tạo đơn mới hoặc chia sẻ link giới thiệu.')}${a.leads_total > a.leads.length ? `<div class="empty">Còn ${a.leads_total - a.leads.length} contact khác</div>` : ''}</div>
     </div>
     <div class="col">
-      <div class="card" style="order:1"><h3>Mục tiêu hoa hồng tháng <button class="btn sm ghost" data-act="goal">Đổi mục tiêu</button></h3>
-        <div class="goal-n"><b>${g.pct}%</b><span>${vnd(g.achieved)} trên ${vnd(g.target)}</span></div><div class="bar ${g.pct >= 100 ? 'ok' : ''}"><i style="width:${g.pct}%"></i></div>
-        <div class="sub"><span>${g.remaining ? 'Còn thiếu' : 'Trạng thái'}</span><b>${g.remaining ? vnd(g.remaining) : 'Đã đạt mục tiêu'}</b></div></div>
+      <div class="card" style="order:1"><h3>Việc cần làm hôm nay${taskN ? `<span class="cnt">${taskN}</span>` : ''}</h3>${due || leads ? `<div class="list">${due}${leads}</div>` : empty('Không có việc gấp. Hãy tạo đơn mới hoặc chia sẻ link giới thiệu.', 'check')}${a.leads_total > a.leads.length ? `<div class="empty">Còn ${a.leads_total - a.leads.length} contact khác</div>` : ''}</div>
       ${t.next_step ? `<div class="card next" style="order:2"><b>${esc(t.next_step.title)}</b><div style="font-size:13px;margin-top:4px;color:var(--ink2)">${esc(t.next_step.body)}</div></div>` : ''}
       <div class="card" style="order:5"><h3>Cơ cấu doanh số ${perM}<button class="btn sm ghost" data-act="go" data-k="team">Xem đội</button></h3>
-        <div class="goal-n" style="margin-bottom:8px"><b>${vnd(totalRev)}</b><span>Tổng doanh số</span></div>
-        <div class="split"><i style="width:${pPct}%"></i></div>
-        <div class="legend"><span><i class="d1"></i>Cá nhân ${vnd(net.personal_revenue)}</span><span><i class="d2"></i>Đội ngũ ${vnd(net.team_revenue)}</span></div></div>
+        <div class="donut-w"><div class="donut">${ring(pPct, 'dn')}<div class="rc"><b>${pPct}%</b><span>cá nhân</span></div></div>
+          <div class="dl"><b>${vnd(totalRev)}</b><span>Tổng doanh số</span>
+            <div class="legend"><span><i class="d1"></i>Cá nhân ${vnd(net.personal_revenue)}</span><span><i class="d2"></i>Đội ngũ ${vnd(net.team_revenue)}</span></div></div></div></div>
     </div></div>`;
 }
 
@@ -615,6 +661,8 @@ function go(k) {
 }
 const acts = {
   go: (el) => go(el.dataset.k),
+  grp: (el) => { const g = el.closest('.ng'), c = g.classList.toggle('closed'); el.setAttribute('aria-expanded', String(!c)); uiSet({ closed: { ...(uiGet().closed || {}), [el.dataset.g]: c } }); },
+  rail: () => { const r = $('.shell').classList.toggle('rail'); uiSet({ rail: r }); },
   ofilter: (el) => { S.orderFilter = el.dataset.k; view(); },
   order: async (el) => { if (!S.orders) { try { S.orders = await load('orders_', '/orders?size=100'); } catch (e) { return toast(e.message); } } orderSheet(el.dataset.id); },
   rates: () => go('rates'), newOrder, addContact, addProspect, goal: goalSheet, pw: () => pwSheet(false), notifs: notifSheet, close: closeSheet, editProfile,
