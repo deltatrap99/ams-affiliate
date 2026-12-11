@@ -18,6 +18,8 @@ const PORTAL_DEFAULT = {
   ican_learning: { visible: true, product_links: Object.fromEntries(ICAN_PRODUCTS.map(([k]) => [k, ''])) },
 };
 const crypto = require('crypto');
+/* Link bán hàng riêng cho từng sản phẩm: admin nhập link đích, hệ thống gắn mã đại sứ (ref) cho từng người. */
+const SALES_PRODUCTS = [['speakwell', 'SpeakWell', 'icanconnect'], ['easyielts', 'Easy IELTS', 'icanconnect'], ['easypass', 'Easy PASS', 'icanconnect'], ['easyspeak', 'Easy SPEAK', 'icanconnect'], ['narra', 'Narra', 'icanconnect'], ['testprep', 'Test Prep', 'hocmai'], ['tutoring', 'Tutoring', 'hocmai'], ['funixvocational', 'FUNiX Vocational', 'funix'], ['funixmentor', 'FUNiX Mentor', 'funix']];
 function portalConfig() {
   const s = store.read('portal', {});
   return {
@@ -25,12 +27,20 @@ function portalConfig() {
     elite: { ...PORTAL_DEFAULT.elite, ...(s.elite || {}) },
     ican_learning: { ...PORTAL_DEFAULT.ican_learning, ...(s.ican_learning || {}), product_links: { ...PORTAL_DEFAULT.ican_learning.product_links, ...((s.ican_learning || {}).product_links || {}) } },
     terms: termsConfig(s.terms),
+    sales_links: Object.fromEntries(SALES_PRODUCTS.map(([k]) => [k, str((s.sales_links || {})[k], 500)])),
   };
 }
 const isUrl = (u) => !u || /^https?:\/\/[^\s]+$/i.test(u);
 function savePortal(input) {
   const cur = portalConfig(); const b = input || {};
-  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } }, terms: { ...cur.terms } };
+  const next = { school_summit: { ...cur.school_summit }, elite: { ...cur.elite }, ican_learning: { ...cur.ican_learning, product_links: { ...cur.ican_learning.product_links } }, terms: { ...cur.terms }, sales_links: { ...cur.sales_links } };
+  if (b.sales_links) {
+    for (const [k] of SALES_PRODUCTS) {
+      const v = b.sales_links[k]; if (v === undefined) continue;
+      if (!isUrl(str(v, 500))) throw err(400, 'Link bán hàng phải bắt đầu bằng http:// hoặc https://');
+      next.sales_links[k] = str(v, 500);
+    }
+  }
   if (b.terms) {
     const t = b.terms; const content = t.content !== undefined ? String(t.content).replace(/\r\n/g, '\n').trim().slice(0, 60000) : cur.terms.content;
     const title = t.title !== undefined ? str(t.title, 160) : cur.terms.title;
@@ -292,6 +302,22 @@ function termsPublic() {
   return { title: t.title, version: t.version, updated_at: t.updated_at, html: looksHtml(t.content) ? sanitizeHtml(t.content) : plainToHtml(t.content) };
 }
 
+/* ---------- Link bán hàng theo sản phẩm ---------- */
+function productLink(agent, key, links) {
+  const base = str((links || {})[key], 500);
+  if (!base) return { url: `${agent.affiliate_link}/${key}`, custom: false };
+  if (base.includes('{code}')) return { url: base.replace(/\{code\}/g, encodeURIComponent(agent.code)), custom: true };
+  try { const u = new URL(base); u.searchParams.set('ref', agent.code); return { url: u.toString(), custom: true }; } catch { return { url: base, custom: true }; }
+}
+function salesLinks(agent) {
+  const links = portalConfig().sales_links;
+  return {
+    general: agent.affiliate_link,
+    items: SALES_PRODUCTS.map(([key, name, group]) => ({ key, name, group, brand: GROUPS[group], ...productLink(agent, key, links) })),
+  };
+}
+const salesLinkOf = (agent, key) => (SALES_PRODUCTS.some((p) => p[0] === key) ? productLink(agent, key, portalConfig().sales_links).url : agent.affiliate_link);
+
 /* ---------- Đăng ký mã Đại sứ (form công khai) ---------- */
 const PROVINCES = ['Hà Nội', 'TP. Hồ Chí Minh', 'Hải Phòng', 'Đà Nẵng', 'Cần Thơ', 'Huế', 'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Tĩnh', 'Hưng Yên', 'Khánh Hòa', 'Lai Châu', 'Lạng Sơn', 'Lào Cai', 'Lâm Đồng', 'Nghệ An', 'Ninh Bình', 'Phú Thọ', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 'Sơn La', 'Tây Ninh', 'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long'];
 const JOBS = ['Giáo viên', 'Giảng viên', 'Sinh viên', 'Nhân viên văn phòng', 'Kinh doanh tự do', 'Phụ huynh', 'Marketing, truyền thông', 'Công nghệ thông tin', 'Khác'];
@@ -347,4 +373,4 @@ function registerPublic(b, ip) {
   return a;
 }
 
-module.exports = { termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };
+module.exports = { SALES_PRODUCTS, salesLinks, salesLinkOf, termsPublic, registerMeta, registerPublic, DEFAULT_TERMS, portalConfig, savePortal, ICAN_PRODUCTS, AWARD_TYPES, awards, createAward, updateAward, deleteAward, campaignBrand, campaignsForAgent, contentsForAgent, updateProfile, setAvatar, clearAvatar, avatarFile, avatarUrl, createIcanAccount, icanAccounts, icanStudy, icanAll };

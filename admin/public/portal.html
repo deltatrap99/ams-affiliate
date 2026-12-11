@@ -54,6 +54,11 @@
   <div class="grid2" id="icl" style="margin:0"></div>
   <div><button class="btn btn-primary" onclick="saveIC()"><i class="fas fa-floppy-disk"></i> Lưu</button></div></form></div></div>
 
+<div class="card" style="margin-top:16px"><div class="card-header"><h3>Link bán hàng theo sản phẩm</h3></div><div class="card-body"><form class="fg" onsubmit="return false">
+  <p class="hint">Mỗi sản phẩm có một link tuyển sinh riêng. Nhập link trang đích của sản phẩm. Hệ thống tự gắn mã Đại sứ vào link của từng người: nếu link có <code>{code}</code> thì thay bằng mã, nếu không thì thêm <code>?ref=MÃ</code>. Sản phẩm để trống tạm dùng link giữ chỗ dạng <code>.../r/MÃ/ten-san-pham</code>.</p>
+  <div class="grid2" id="sll" style="margin:0"></div>
+  <div><button class="btn btn-primary" onclick="saveSL()"><i class="fas fa-floppy-disk"></i> Lưu link bán hàng</button></div></form></div></div>
+
 <div class="card" style="margin-top:16px"><div class="card-header"><h3>Điều khoản và chính sách đăng ký Đại sứ</h3></div><div class="card-body"><form class="fg" id="f-tm" onsubmit="return false">
   <div class="note" id="tm-def" style="display:none">Đang dùng bản mặc định "ĐIỀU KHOẢN NGƯỜI DÙNG" của Galaxy Education. Khi điều khoản thay đổi, dán nội dung mới vào ô bên dưới rồi bấm Lưu.</div>
   <p class="hint">Đại sứ phải đọc hết và bấm Đồng ý mới đăng ký được. Mỗi lần bạn sửa nội dung, hệ thống tạo phiên bản mới và yêu cầu người đăng ký đọc lại. Có thể dán trực tiếp HTML (tiêu đề, danh sách, bảng, in đậm đều được giữ, thẻ script và thuộc tính lạ bị loại bỏ). Nếu viết chữ thường: dòng bắt đầu bằng <b>##</b> là tiêu đề mục, dòng bắt đầu bằng <b>-</b> là gạch đầu dòng.</p>
@@ -73,11 +78,13 @@ async function load(){P=await call('GET','/portal');const c=P.config;
   fill('f-ss',c.school_summit);fill('f-el',c.elite);$('f-ic').visible.checked=!!c.ican_learning.visible;
   const tf=$('f-tm');tf.title.value=c.terms.title;tf.content.value=c.terms.content;$('tm-def').style.display=c.terms.is_default?'block':'none';
   $('tm-ver').textContent='Phiên bản hiện tại: '+c.terms.version+(c.terms.updated_at?' (cập nhật '+new Date(c.terms.updated_at).toLocaleString('vi-VN')+')':'');
+  $('sll').innerHTML=P.sales_products.map(([k,l,g])=>`<div><label>${esc(l)} <small style="color:#94a3b8">${esc(P.groups[g]||'')}</small></label><input class="form-input" data-k="${k}" value="${esc(c.sales_links[k]||'')}" placeholder="https://"></div>`).join('');
   $('icl').innerHTML=P.ican_products.map(([k,l])=>`<div><label>${esc(l)}</label><input class="form-input" data-k="${k}" value="${esc(c.ican_learning.product_links[k]||'')}" placeholder="https://"></div>`).join('');
   $('aw').innerHTML=P.awards.length?P.awards.map(a=>`<tr><td>${esc(P.award_types[a.type])}</td><td><b>${esc(a.title)}</b><div class="hint">${esc(a.period_label||'')}</div></td><td>${a.date_start||a.date_end?esc(dmy(a.date_start)+' đến '+dmy(a.date_end)):''}</td><td><span class="chip ${a.visible!==false?'c-on':'c-off'}">${a.visible!==false?'Đang hiển thị':'Đang ẩn'}</span></td><td style="white-space:nowrap"><button class="btn btn-outline" onclick="awardForm('${a.id}')">Sửa</button> <button class="btn btn-outline" onclick="delAward('${a.id}')">Xóa</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748b">Chưa có chương trình nào. Bấm Thêm chương trình.</td></tr>'}
 const v=f=>({visible:f.visible.checked,title:f.title.value,description:f.description.value});
 async function saveSS(){try{const f=$('f-ss');await call('PUT','/portal',{school_summit:{...v(f),url:f.url.value}});showToast('Đã lưu School Summit','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveEL(){try{await call('PUT','/portal',{elite:v($('f-el'))});showToast('Đã lưu Galaxy Elite Awards','success');load()}catch(e){showToast(e.message,'error')}}
+async function saveSL(){try{const l={};document.querySelectorAll('#sll input').forEach(i=>l[i.dataset.k]=i.value.trim());await call('PUT','/portal',{sales_links:l});showToast('Đã lưu link bán hàng','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveIC(){try{const links={};document.querySelectorAll('#icl input').forEach(i=>links[i.dataset.k]=i.value.trim());await call('PUT','/portal',{ican_learning:{visible:$('f-ic').visible.checked,product_links:links}});showToast('Đã lưu ICAN Learning Platform','success');load()}catch(e){showToast(e.message,'error')}}
 async function saveTM(){try{const f=$('f-tm');await call('PUT','/portal',{terms:{title:f.title.value,content:f.content.value}});showToast('Đã lưu điều khoản, phiên bản mới có hiệu lực ngay','success');load()}catch(e){showToast(e.message,'error')}}
 function awardForm(id){const a=P.awards.find(x=>x.id===id)||{type:'quarter',visible:true};

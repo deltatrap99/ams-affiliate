@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ams-affiliate-v12';
+const CACHE_NAME = 'ams-affiliate-v13';
 const ASSETS_TO_CACHE = [
   '/',
   '/agent.html',
