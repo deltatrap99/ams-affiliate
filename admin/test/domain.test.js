@@ -24,7 +24,7 @@ test('upline phải khớp đúng Họ-Tên hoặc mã; trùng email/SĐT bị c
 });
 test('đơn Cọc → Hoàn thiện cọc cùng flow; đơn đầu lên L7, upline lên L8', () => {
   const [up, b] = store.read('agents');
-  const o = d.createOrder({ agent_id: b.id, product_id: 'hm-svact-3', customer: cust, type: 'deposit', deposit_amount: 300000 });
+  const o = d.createOrder({ agent_id: b.id, product_id: 'gr-vn-1', customer: cust, type: 'deposit', deposit_amount: 300000 });
   assert.equal(o.status, 'deposited'); assert.equal(store.read('agents').find((a) => a.id === b.id).level, 4);
   assert.throws(() => d.completeDeposit(o.id, { amount: 1 }), /đủ/);
   const p = d.completeDeposit(o.id);
@@ -34,11 +34,20 @@ test('đơn Cọc → Hoàn thiện cọc cùng flow; đơn đầu lên L7, upli
   assert.equal(agents.find((a) => a.id === up.id).level, 8);
   assert.throws(() => d.completeDeposit(o.id), /Cọc/);
 });
-test('hoa hồng tạm tính theo hệ số tháng', () => {
-  store.write('settings', { commission: { baseRate: 0.1, coefByMonths: { 6: 1.5 } } });
-  assert.equal(d.commissionFor(1000000, 6), 150000);
-  assert.equal(d.commissionFor(1000000, 3), 100000);
-  store.write('settings', {});
+test('hoa hồng theo bảng hệ số sản phẩm T12/2026', () => {
+  const at = '2026-12-15T00:00:00Z';
+  assert.equal(d.commissionFor(10000000, 'icc-easy-ielts', at).amount, 2500000);   // 25%
+  assert.equal(d.commissionFor(10000000, 'icc-sw-getready', at).rate, 20);          // 0,74
+  assert.equal(d.commissionFor(10000000, 'icc-easy-pass', at).amount, 2700000);     // 27%
+  assert.equal(d.commissionFor(10000000, 'hmo-tutor-culture', at).amount, 1600000); // 0,60 -> 16%
+  assert.equal(d.commissionFor(10000000, 'fnx-lienket', at).amount, 0);             // n/a
+  assert.equal(d.commissionFor(10000000, 'icc-easy-ielts', '2026-11-01T00:00:00Z').amount, 0, 'chưa có bảng trước T12');
+});
+test('đơn dòng chưa có giá niêm yết cần nhập giá; hoa hồng lưu snapshot', () => {
+  const [, b] = store.read('agents');
+  assert.throws(() => d.createOrder({ agent_id: b.id, line_id: 'icc-easy-pass', customer: cust }), /giá/);
+  const o = d.createOrder({ agent_id: b.id, line_id: 'icc-easy-pass', amount: 5000000, customer: cust });
+  assert.equal(o.commission_estimated, 1350000); assert.equal(o.commission_rate, 27);
 });
 test('Agent Status Layer', () => {
   const now = new Date('2026-12-01T00:00:00Z');
@@ -52,11 +61,11 @@ test('Agent Status Layer', () => {
 });
 test('bộ lọc đơn nâng cao + CSV', () => {
   const [, b] = store.read('agents');
-  d.createOrder({ agent_id: b.id, product_id: 'fx-ai-6', customer: { name: 'Lê Văn Z', phone: '0922', email: 'z@k.vn' }, voucher: 'SALE10' });
+  d.createOrder({ agent_id: b.id, product_id: 'gr-vn-1', customer: { name: 'Lê Văn Z', phone: '0922', email: 'z@k.vn' }, voucher: 'SALE10' });
   assert.equal(d.listOrders({ customer: 'lê văn' }).total, 1);
   assert.equal(d.listOrders({ voucher: 'sale' }).total, 1);
   assert.equal(d.listOrders({ status: 'deposited' }).total, 0);
-  assert.equal(d.listOrders({ agent_code: b.code }).total, 2);
+  assert.equal(d.listOrders({ agent_code: b.code }).total, 3);
   const csv = d.toCSV(d.listOrders({}).items, [['id', 'Mã'], [(o) => o.customer.name, 'KH']]);
   assert.match(csv, /Lê Văn Z/);
 });

@@ -31,12 +31,19 @@ function withStatus(agents, orders, now) {
   return agents.map((a) => ({ ...a, last_paid_at: last[a.id] || null, status_layer: agentStatus(a, last[a.id], now) }));
 }
 
-/* ---------- Commission ---------- */
-function commissionFor(amount, months, rateOverride) {
-  const c = cfg.settings().commission;
-  const coef = c.coefByMonths[months] ?? 1;
-  const rate = rateOverride ?? c.baseRate;
-  return Math.round(amount * rate * coef);
+/* ---------- Commission ----------
+   Hoa hồng = giá trị đơn x Tổng % hoa hồng của dòng sản phẩm trong bảng hệ số của kỳ (tháng) tạo đơn.
+   Bảng kỳ gần nhất không muộn hơn tháng của đơn được dùng. Dòng 'n/a' => 0. */
+function commissionTable(dateISO) {
+  const period = String(dateISO).slice(0, 7);
+  const tables = store.read('commission_tables').filter((t) => t.period <= period).sort((a, b) => b.period.localeCompare(a.period));
+  return tables[0] || null;
+}
+function commissionFor(amount, lineId, dateISO = new Date().toISOString()) {
+  const t = commissionTable(dateISO);
+  const e = t && t.lines[lineId];
+  if (!e || e.total_rate == null) return { amount: 0, rate: null, coef: null, period: t ? t.period : null, note: 'Sản phẩm chưa có hệ số (n/a)' };
+  return { amount: Math.round((amount * e.total_rate) / 100), rate: e.total_rate, coef: e.coef, period: t.period, note: null };
 }
 
 /* ---------- Notifications / email outbox (adapter: real SendGrid/FCM plug in here) ---------- */
@@ -94,8 +101,12 @@ function createOrder(input, actor) {
   const agents = store.read('agents');
   const agent = agents.find((a) => a.id === input.agent_id || a.code === input.agent_code);
   if (!agent) throw bad('Không tìm thấy đại sứ');
-  const product = store.read('products').find((p) => p.id === input.product_id);
-  if (!product) throw bad('Không tìm thấy sản phẩm');
+  const cat = store.read('catalog');
+  let variant = input.product_id ? cat.variants.find((p) => p.id === input.product_id) : null;
+  const line = cat.lines.find((l) => l.id === (variant ? variant.line_id : input.line_id));
+  if (!line) throw bad('Không tìm thấy sản phẩm');
+  if (!variant && !(Number(input.amount) > 0)) throw bad('Sản phẩm chưa có giá niêm yết, hãy nhập giá trị đơn');
+  const product = { id: variant ? variant.id : line.id, name: variant ? variant.name : line.name, group: line.group, kind: /self/i.test(line.form) && !/live/i.test(line.form) ? 'self_learn' : 'live', price: variant ? variant.price : 0 };
   const c = input.customer || {};
   if (!String(c.name || '').trim() || !String(c.phone || '').trim()) throw bad('Cần tên và SĐT khách hàng');
   const type = input.type === 'deposit' ? 'deposit' : 'full';
@@ -111,13 +122,15 @@ function createOrder(input, actor) {
   const order = {
     id: 'DH' + String(10000 + orders.length + 1), agent_id: agent.id, agent_code: agent.code,
     customer: { name: c.name.trim(), phone: String(c.phone).replace(/\s/g, ''), email: (c.email || '').trim() },
-    product_id: product.id, product_name: product.name, product_group: product.group, product_kind: product.kind, months: product.months,
+    product_id: product.id, product_name: product.name, product_group: product.group, product_kind: product.kind, line_id: line.id, line_name: line.name,
     order_type: type, amount, deposit_amount: deposit, paid_amount: type === 'full' ? amount : deposit,
     status: type === 'full' ? 'paid' : 'deposited', voucher: (input.voucher || '').trim() || null,
     created_at: now, approved_at: null, paid_at: type === 'full' ? now : null,
     due_at: type === 'deposit' ? new Date(Date.now() + cfg.settings().depositDueDays * DAY).toISOString() : null,
-    commission_estimated: commissionFor(amount, product.months), created_by: actor || agent.id,
+    created_by: actor || agent.id,
   };
+  const cm = commissionFor(amount, line.id, now);
+  order.commission_estimated = cm.amount; order.commission_rate = cm.rate; order.commission_coef = cm.coef; order.commission_period = cm.period; order.commission_note = cm.note;
   orders.push(order);
   store.write('orders', orders);
   if (order.status === 'paid') afterPaid(order);
@@ -182,4 +195,4 @@ function toCSV(rows, cols) {
   return '﻿' + [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map((c) => esc(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))].join('\n');
 }
 
-module.exports = { agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+module.exports = { commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };

@@ -4,8 +4,6 @@ const store = require('./store');
 const DEFAULTS = {
   // Agent Status Layer (days since last PAID order). PRD: New / Core / At-risk / Inactive / Churned.
   status: { newWindowDays: 30, atRiskDays: 30, inactiveDays: 60, churnedDays: 180 },
-  // Commission = amount * baseRate * coefByMonths[months]. PRD: "bảng hệ số tháng" - values pending confirmation.
-  commission: { baseRate: 0.10, coefByMonths: { 1: 1, 3: 1, 6: 1, 12: 1 }, needsConfirmation: true },
   leadExpiryDays: 30,
   depositDueDays: 7,
   concentrationAlert: 0.5,
@@ -25,7 +23,6 @@ function settings() {
   return {
     ...DEFAULTS, ...s,
     status: { ...DEFAULTS.status, ...(s.status || {}) },
-    commission: { ...DEFAULTS.commission, ...(s.commission || {}), coefByMonths: { ...DEFAULTS.commission.coefByMonths, ...((s.commission || {}).coefByMonths || {}) } },
   };
 }
 module.exports = { DEFAULTS, LEVELS, PRODUCT_GROUPS, PARTNER_MODELS, settings };
