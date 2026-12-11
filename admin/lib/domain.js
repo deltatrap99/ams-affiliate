@@ -66,6 +66,34 @@ function setLevel(agent, level, reason) {
 }
 function agentDevUsers() { return store.read('admins').filter((a) => (a.permissions || []).includes('all') || (a.permissions || []).includes('agent_dev')).map((a) => a.id); }
 
+const TERMS_VERSION = 'ams-2026-12';
+const AVATAR_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+// Form đăng ký công khai (như hệ thống cũ): Họ, Tên, giới tính, ngày sinh, CCCD, SĐT 1-2, nghề nghiệp, ảnh, đồng ý điều khoản.
+function normalizeRegistration(input) {
+  const bad = (m) => { const e = new Error(m); e.status = 400; return e; };
+  const x = { ...input };
+  const last = String(x.last_name || '').trim(); const first = String(x.first_name || '').trim();
+  if (!last) throw bad('Vui lòng nhập họ'); if (!first) throw bad('Vui lòng nhập tên');
+  x.name = `${last} ${first}`.replace(/\s+/g, ' ');
+  if (!['male', 'female', 'other'].includes(x.gender)) throw bad('Vui lòng chọn giới tính');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.dob || '')) || isNaN(new Date(x.dob))) throw bad('Vui lòng nhập ngày sinh');
+  const age = (Date.now() - new Date(x.dob)) / (365.25 * 86400000);
+  if (age < 16 || age > 100) throw bad('Ngày sinh không hợp lệ (đại sứ từ 16 tuổi)');
+  x.id_number = String(x.id_number || '').replace(/\s/g, '');
+  if (!/^(\d{9}|\d{12})$/.test(x.id_number)) throw bad('Số CMT/CCCD gồm 9 hoặc 12 chữ số');
+  const phone = (v) => { let d = String(v || '').replace(/[^\d]/g, ''); if (d.startsWith('84')) d = '0' + d.slice(2); if (d && !d.startsWith('0')) d = '0' + d; return d; };
+  x.phone = phone(x.phone); if (!/^0\d{9,10}$/.test(x.phone)) throw bad('Số điện thoại 1 không hợp lệ');
+  x.phone2 = phone(x.phone2); if (x.phone2 && !/^0\d{9,10}$/.test(x.phone2)) throw bad('Số điện thoại 2 không hợp lệ');
+  if (x.phone2 === x.phone) x.phone2 = '';
+  if (x.has_upline === 'yes' && !String(x.upline || '').trim()) throw bad('Bạn đã chọn có đại sứ cấp trên, vui lòng nhập mã đại sứ giới thiệu');
+  if (x.avatar && (!AVATAR_RE.test(String(x.avatar)) || String(x.avatar).length > 400000)) throw bad('Ảnh đại diện không hợp lệ hoặc quá lớn');
+  if (x.password !== x.password_confirm) throw bad('Mật khẩu xác nhận không khớp');
+  if (!x.password || String(x.password).length < 8) throw bad('Mật khẩu tối thiểu 8 ký tự');
+  if (x.terms_accepted !== true && x.terms_accepted !== 'true') throw bad('Vui lòng đọc và đồng ý Điều khoản dịch vụ');
+  if (store.read('agents').some((a) => a.id_number && a.id_number === x.id_number)) { const e = new Error('Số CMT/CCCD đã được đăng ký'); e.status = 409; throw e; }
+  return x;
+}
+
 function registerAgent(input) {
   const need = (k, label) => { if (!String(input[k] || '').trim()) { const e = new Error(`Vui lòng nhập ${label}`); e.status = 400; throw e; } };
   need('name', 'họ và tên'); need('phone', 'số điện thoại'); need('email', 'email'); need('province', 'Tỉnh/Thành');
@@ -91,6 +119,8 @@ function registerAgent(input) {
     affiliate_link: `https://ams.galaxyedu.vn/r/${code}`, link_active: true, support_id: null, level_history: [],
     password_hash: input.password ? hashPassword(input.password) : null, must_change_password: false,
   };
+  for (const k of ['first_name', 'last_name', 'gender', 'dob', 'id_number', 'phone2', 'occupation', 'avatar']) if (input[k]) agent[k] = String(input[k]).trim();
+  if (input.terms_accepted === true || input.terms_accepted === 'true') { agent.terms_accepted_at = now; agent.terms_version = TERMS_VERSION; }
   setLevel(agent, 4, 'Đăng ký mã thành công');
   agents.push(agent);
   store.write('agents', agents);
@@ -584,4 +614,4 @@ function broadcast(input, actor, now = new Date()) {
   log.push(rec); store.write('broadcasts', log); return rec;
 }
 
-module.exports = { createProspect, setProspectLevel, agentReports, PROSPECT_SOURCES, notifyMany, orgTree, funnelReport, leaderboard, segmentAgents, broadcast, publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };
+module.exports = { normalizeRegistration, TERMS_VERSION, createProspect, setProspectLevel, agentReports, PROSPECT_SOURCES, notifyMany, orgTree, funnelReport, leaderboard, segmentAgents, broadcast, publicAgent, agentToday, agentTeam, vnMonth, createContact, setContactLevel, runJobs, newAgentDashboard, revenueByGroup, batchLevel, commissionTable, agentStatus, STATUS_LABEL, withStatus, commissionFor, notify, registerAgent, createOrder, completeDeposit, listOrders, toCSV, setLevel, daysBetween };

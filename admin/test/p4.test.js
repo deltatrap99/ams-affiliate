@@ -84,3 +84,16 @@ test('ICAN Learning: tạo tài khoản, kiểm tra dữ liệu, không lộ m�
   const acc = store.read('ican_accounts'); acc.push({ ...acc[0], id: 'khac', agent_id: other.id, email: 'z@x.vn', phone: '0955999999' }); store.write('ican_accounts', acc);
   assert.equal((await call('GET', '/api/agent/ican/accounts')).data.items.length, 1);
 });
+
+test('public registration: old-form fields and terms acceptance', async () => {
+  const d = require('../lib/domain');
+  const base = { last_name: 'Trần', first_name: 'Thu Hà', gender: 'female', dob: '1995-04-02', email: 'thuha.reg@demo.vn', id_number: '001195000123', phone: '912 345 677', province: 'Hà Nội', password: 'matkhau123', password_confirm: 'matkhau123', has_upline: 'no', terms_accepted: true };
+  assert.throws(() => d.normalizeRegistration({ ...base, terms_accepted: false }), /Điều khoản/);
+  assert.throws(() => d.normalizeRegistration({ ...base, id_number: '123' }), /CCCD/);
+  assert.throws(() => d.normalizeRegistration({ ...base, has_upline: 'yes', upline: '' }), /đại sứ giới thiệu/);
+  assert.throws(() => d.normalizeRegistration({ ...base, password_confirm: 'khac12345' }), /không khớp/);
+  const a = d.registerAgent(d.normalizeRegistration(base));
+  assert.equal(a.name, 'Trần Thu Hà'); assert.equal(a.phone, '0912345677'); assert.equal(a.id_number, '001195000123');
+  assert.ok(a.terms_accepted_at); assert.equal(a.terms_version, d.TERMS_VERSION);
+  assert.throws(() => d.normalizeRegistration({ ...base, email: 'x2@demo.vn', phone: '0912000111' }), /CCCD đã được đăng ký/);
+});
