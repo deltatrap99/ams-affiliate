@@ -272,7 +272,7 @@ async function saveAffiliate(e) {
 
   try {
     if (editingAffiliateId) {
-      await apiPut(\`/affiliates/\${editingAffiliateId}\`, data);
+      await apiPut(`/affiliates/${editingAffiliateId}`, data);
       showToast('Cập nhật đối tác thành công!', 'success');
     } else {
       await apiPost('/affiliates', data);
@@ -288,13 +288,13 @@ async function saveAffiliate(e) {
 async function deleteAffiliate(id) {
   const item = affiliates.find(a => a.id === id);
   const confirmed = await confirmAction(
-    \`Bạn có chắc muốn xóa đối tác <strong>"\${item ? item.name : ''}"</strong>?<br><span style="color:var(--txt3);font-size:12px;">Hành động này không thể hoàn tác.</span>\`,
+    `Bạn có chắc muốn xóa đối tác <strong>"${item ? item.name : ''}"</strong>?<br><span style="color:var(--txt3);font-size:12px;">Hành động này không thể hoàn tác.</span>`,
     { title: 'Xóa đối tác', confirmText: 'Xóa ngay', type: 'danger' }
   );
   if (!confirmed) return;
 
   try {
-    await apiDelete(\`/affiliates/\${id}\`);
+    await apiDelete(`/affiliates/${id}`);
     showToast('Đã xóa đối tác thành công', 'success');
     await loadData();
   } catch(err) {

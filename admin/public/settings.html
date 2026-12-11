@@ -277,7 +277,7 @@ async function saveAdmin(e) {
 
   try {
     if (editingAdminId) {
-      await apiPut(\`/admins/\${editingAdminId}\`, data);
+      await apiPut(`/admins/${editingAdminId}`, data);
       showToast('Đã cập nhật tài khoản Admin!', 'success');
     } else {
       await apiPost('/admins', data);
@@ -298,13 +298,13 @@ async function deleteAdmin(id) {
   }
 
   const confirmed = await confirmAction(
-    \`Bạn có chắc chắn muốn gỡ quyền Admin của tài khoản <strong>"\${admin.username}"</strong>?<br>Tài khoản này sẽ không thể đăng nhập vào CMS nữa.\`,
+    `Bạn có chắc chắn muốn gỡ quyền Admin của tài khoản <strong>"${admin.username}"</strong>?<br>Tài khoản này sẽ không thể đăng nhập vào CMS nữa.`,
     { title: 'Gỡ quyền Admin', confirmText: 'Gỡ quyền', type: 'danger' }
   );
   if (!confirmed) return;
 
   try {
-    await apiDelete(\`/admins/\${id}\`);
+    await apiDelete(`/admins/${id}`);
     showToast('Đã gỡ quyền Admin thành công', 'success');
     await loadData();
   } catch(err) {
