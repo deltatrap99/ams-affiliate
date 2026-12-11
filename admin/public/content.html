@@ -148,7 +148,7 @@ function renderContent() {
 
   grid.innerHTML = filtered.map(item => {
     const camp = campaigns.find(c => c.id === item.campaign_id);
-    const campName = camp ? camp.name : 'Không xác định';
+    const campName = camp ? camp.name : (item.section === 'recruitment' ? 'Tuyển dụng Đại sứ' : 'Không gắn chiến dịch');
 
     const categoryLabels = {
       'article': '📝 Bài viết',
@@ -193,13 +193,43 @@ function openContentForm(id) {
 
   const bodyHTML = `
     <form id="content-form" onsubmit="saveContent(event)">
+      <!-- Section on the agent portal -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mục trên cổng Đại sứ</label>
+          <select class="form-select" name="section" onchange="document.getElementById('ct-adm').style.display = this.value === 'recruitment' ? 'none' : ''">
+            <option value="admissions" ${item.section !== 'recruitment' ? 'selected' : ''}>Tuyển sinh</option>
+            <option value="recruitment" ${item.section === 'recruitment' ? 'selected' : ''}>Tuyển dụng Đại sứ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hiển thị</label>
+          <select class="form-select" name="visible">
+            <option value="true" ${item.visible !== false ? 'selected' : ''}>Hiển thị</option>
+            <option value="false" ${item.visible === false ? 'selected' : ''}>Ẩn</option>
+          </select>
+        </div>
+      </div>
+      <div id="ct-adm" style="${item.section === 'recruitment' ? 'display:none' : ''}">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Thương hiệu (Tuyển sinh)</label>
+          <select class="form-select" name="brand">
+            <option value="">Theo chiến dịch</option>
+            <option value="hocmai" ${item.brand === 'hocmai' ? 'selected' : ''}>HOCMAI</option>
+            <option value="icanconnect" ${item.brand === 'icanconnect' ? 'selected' : ''}>ICAN</option>
+            <option value="funix" ${item.brand === 'funix' ? 'selected' : ''}>FUNIX</option>
+          </select>
+        </div>
+      </div>
       <!-- Campaign Select -->
       <div class="form-group">
-        <label class="form-label">Chiến dịch <span class="required">*</span></label>
-        <select class="form-select" name="campaign_id" required>
-          <option value="">— Chọn chiến dịch —</option>
+        <label class="form-label">Chiến dịch</label>
+        <select class="form-select" name="campaign_id">
+          <option value="">— Không gắn chiến dịch —</option>
           ${campaigns.map(c => `<option value="${c.id}" ${item.campaign_id === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
         </select>
+      </div>
       </div>
 
       <!-- Title -->
@@ -448,10 +478,8 @@ async function saveContent(e) {
   const formData = new FormData(form);
   const data = Object.fromEntries(formData.entries());
 
-  if (!data.campaign_id) {
-    showToast('Vui lòng chọn chiến dịch!', 'error');
-    return;
-  }
+  data.visible = data.visible !== 'false';
+  if (data.section === 'recruitment') { data.campaign_id = ''; data.brand = ''; }
 
   data.created_at = data.created_at || new Date().toISOString();
 

@@ -433,7 +433,7 @@ function agentToday(agentId, now = new Date()) {
     .filter((c) => !c.duplicate).sort((a, b) => a.days_left - b.days_left);
   const notifs = store.read('notifications').filter((n) => n.to === agentId);
   return {
-    me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, must_change_password: !!me.must_change_password },
+    me: { id: me.id, code: me.code, name: me.name, level: me.level, level_name: cfg.LEVELS[me.level], status_layer: agentStatus(me, lastPaidMap(orders)[me.id], now), affiliate_link: me.affiliate_link, link_active: me.link_active, province: me.province, phone: me.phone, email: me.email, must_change_password: !!me.must_change_password },
     month: { key: ym, ...st, pending_commission: pending.reduce((a, o) => a + (commissionFor(o.amount, o.line_id, o.created_at).amount || 0), 0), pending_orders: pending.length, prev_commission: prev.commission, change_pct: prev.commission ? Math.round(((st.commission - prev.commission) / prev.commission) * 100) : null },
     trend, reports: agentReports(agentId, now),
     goal: { target: goal, achieved: st.commission, pct: goal ? Math.min(100, Math.round((st.commission / goal) * 100)) : 0, remaining: Math.max(0, goal - st.commission) },
@@ -535,7 +535,19 @@ function leaderboard(q = {}, now = new Date(), meId = null) {
     top_revenue: byRev.slice(0, 10), top_students: byStu.slice(0, 10),
     by_group: Object.fromEntries(Object.entries(grp).map(([g, m]) => [g, rank(Object.values(m), 'revenue').slice(0, 3)])), participants: rows.length,
   };
-  if (meId) { const a = byRev.find((r) => r.id === meId), b = byStu.find((r) => r.id === meId); out.me = { revenue_rank: a ? a.rank : null, students_rank: b ? b.rank : null, revenue: a ? a.revenue : 0, students: b ? b.students : 0 }; }
+  // Xếp hạng tuyển dụng: số đại sứ tuyển trực tiếp có mã trong kỳ, đồng hạng thì xét quy mô đội ngũ.
+  const all = store.read('agents'); const kids = {};
+  for (const a of all) if (a.upline_id) (kids[a.upline_id] = kids[a.upline_id] || []).push(a);
+  const sizeMemo = {}; const size = (id, seen = new Set()) => { if (sizeMemo[id] != null) return sizeMemo[id]; if (seen.has(id)) return 0; seen.add(id); const n = (kids[id] || []).reduce((s, k) => s + 1 + size(k.id, seen), 0); return (sizeMemo[id] = n); };
+  const inPeriod = (iso) => (q.from || q.to ? (!q.from || String(iso).slice(0, 10) >= q.from) && (!q.to || String(iso).slice(0, 10) <= q.to) : vnMonth(iso) === ym);
+  const recRows = all.map((a) => ({ id: a.id, code: a.code, name: a.name, province: a.province, level: a.level, recruits: (kids[a.id] || []).filter((k) => inPeriod(k.registered_at)).length, team_size: size(a.id) }));
+  const rankBy = (arr, k1, k2) => arr.slice().sort((a, b) => b[k1] - a[k1] || b[k2] - a[k2] || String(a.name).localeCompare(String(b.name))).map((r, i) => ({ rank: i + 1, ...r }));
+  const byRec = rankBy(recRows.filter((r) => r.recruits > 0), 'recruits', 'team_size'), byTeam = rankBy(recRows.filter((r) => r.team_size > 0), 'team_size', 'recruits');
+  out.top_recruit = byRec.slice(0, 10); out.top_team = byTeam.slice(0, 10); out.recruit_participants = byRec.length;
+  if (meId) {
+    const a = byRev.find((r) => r.id === meId), b = byStu.find((r) => r.id === meId), c = byRec.find((r) => r.id === meId), t = byTeam.find((r) => r.id === meId);
+    out.me = { revenue_rank: a ? a.rank : null, students_rank: b ? b.rank : null, revenue: a ? a.revenue : 0, students: b ? b.students : 0, recruit_rank: c ? c.rank : null, recruits: c ? c.recruits : 0, team_rank: t ? t.rank : null, team_size: size(meId) };
+  }
   return out;
 }
 
